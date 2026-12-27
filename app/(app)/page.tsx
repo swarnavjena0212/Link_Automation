@@ -7,13 +7,14 @@ import { NextPost } from "@/components/NextPost";
 import { PostSheet, QueueSheet } from "@/components/Sheets";
 import { AGENTS, METRICS, POSTS, series, total, type Metric, type Post, type QueueItem } from "@/lib/data";
 import { dayOffset, fmtDate, fmtDay, fmtNum } from "@/lib/format";
+import { titleOf } from "@/lib/linkedin-import";
 import { useStore } from "@/lib/store";
 import { signOut } from "@/app/actions";
 
 const show = (m: Metric) => (n: number) => (m === "rate" ? `${n.toFixed(1)}%` : fmtNum(n));
 
 export default function Today() {
-  const { next, agents, toggleAgent, sources, email } = useStore();
+  const { next, agents, toggleAgent, sources, email, latest } = useStore();
   const reading = sources.filter((s) => s.on).length;
   const [metric, setMetric] = useState<Metric>("impressions");
   const [days, setDays] = useState(30);
@@ -58,7 +59,13 @@ export default function Today() {
       <section aria-labelledby="lp">
         <div className="between"><h2 id="lp">Latest posts</h2><Link href="/posts" className="link">See all</Link></div>
         <ul className="glass group list">
-          {POSTS.slice(0, 3).map((p) => (
+          {email !== null && latest.map((p) => (
+            <li key={p.id}><a className="item" href={p.url} target="_blank" rel="noopener noreferrer">
+              <span className="grow"><strong>{titleOf(p.body)}</strong><span className="muted small">{fmtDay(p.at)}</span></span>
+            </a></li>
+          ))}
+          {email !== null && !latest.length && <li><Link className="item" href="/posts"><span className="grow"><strong>Import your past posts</strong><span className="muted small">Your real posts will show here</span></span></Link></li>}
+          {email === null && POSTS.slice(0, 3).map((p) => (
             <li key={p.id}><button className="item" onClick={() => setPost(p)}>
               <span className="grow"><strong>{p.topic}</strong><span className="muted small">{fmtDay(p.publishedAt)}</span></span>
               <span className="figure">{fmtNum(p.counts.impressions)}<span className="muted small">impressions</span></span>

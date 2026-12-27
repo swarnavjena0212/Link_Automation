@@ -4,12 +4,13 @@ import { FINDINGS, PEOPLE, QUEUE, SOURCES, type AgentId, type Finding, type Pers
 import { createItem, createSource, deleteItem, saveSetting, switchSource, updateItem } from "@/app/actions";
 import { settle } from "./queue";
 import { matchScore } from "./scoring";
-import type { Workspace } from "./workspace";
+import type { MyPost, Workspace } from "./workspace";
 
 type Toast = { id: number; text: string; undo?: () => void };
 type Patch = Partial<Pick<QueueItem, "topic" | "body" | "expert" | "at" | "status">>;
 type Store = {
   email: string | null; // null while running on sample data
+  latest: MyPost[]; // your newest imported posts
   queue: QueueItem[]; updateQueue: (id: string, patch: Patch) => void;
   addItem: (fields: Pick<QueueItem, "topic" | "body" | "expert" | "at">) => string; removeItem: (id: string) => void;
   addDraft: (f: Finding) => void; next: QueueItem | undefined;
@@ -64,6 +65,7 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
 
   const value: Store = {
     email: workspace?.email ?? null,
+    latest: workspace?.latest ?? [],
     queue,
     updateQueue: (id, patch) => {
       const was = latest.current.find((i) => i.id === id);

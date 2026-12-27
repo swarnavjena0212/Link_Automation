@@ -54,6 +54,21 @@ export async function switchSource(sourceId: string, on: boolean): Promise<Resul
   if (!a.success || !b.success) return { ok: false };
   return write("switchSource", ({ db }) => db.from("sources").update({ enabled: b.data }).eq("id", a.data).select("id"), true);
 }
+const imported = z.array(z.strictObject({
+  url: z.url({ protocol: /^https$/, hostname: /^([a-z0-9-]+\.)*linkedin\.com$/ }).max(500),
+  body: z.string().max(4000),
+  at: z.number().int().min(0).max(8.64e15),
+})).min(1).max(200);
+/** Adds posts from a LinkedIn download. One that is already here is refreshed, not doubled. */
+export async function importPosts(input: z.infer<typeof imported>): Promise<Result> {
+  const a = imported.safeParse(input);
+  if (!a.success) return { ok: false };
+  return write("importPosts", ({ db, userId }) => db.from("posts").upsert(
+    a.data.map((p) => ({ user_id: userId, url: p.url, body: p.body.replaceAll("\0", ""), posted_at: new Date(p.at).toISOString() })), { onConflict: "user_id,url" }));
+}
+export async function removePosts(): Promise<Result> {
+  return write("removePosts", ({ db, userId }) => db.from("posts").delete().eq("user_id", userId));
+}
 const setting = z.union([
   z.strictObject({ poster_on: z.boolean() }), z.strictObject({ timer_on: z.boolean() }),
   z.strictObject({ scout_on: z.boolean() }), z.strictObject({ matcher_on: z.boolean() }),

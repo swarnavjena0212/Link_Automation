@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test supabase/tests/access.test.mjs",
+    "test": "node --test \"supabase/tests/*.test.mjs\"",
     "check": "node --env-file-if-exists=.env.local scripts/check-setup.mjs"
   },
   "dependencies": {

@@ -18,7 +18,7 @@ const NAV = [
   { href: "/people", label: "People", icon: UsersRound },
 ];
 // Signed in, your queue is real. These parts still wait for LinkedIn and the other agents.
-const SAMPLE: Record<string, string> = { "/": "Sample results", "/timing": "Sample activity", "/posts": "Sample posts", "/research": "Sample ideas", "/people": "Sample people" };
+const SAMPLE: Record<string, string> = { "/": "Sample results", "/timing": "Sample activity", "/research": "Sample ideas", "/people": "Sample people" };
 const noop = () => () => {};
 
 export function Shell({ workspace, children }: { workspace: Workspace | null; children: ReactNode }) {

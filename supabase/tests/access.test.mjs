@@ -24,10 +24,11 @@ before(async () => {
   await ana("insert into queue_items (topic) values ('Ana''s post')");
   await ana("insert into sources (host) values ('example.com')");
   await ana("insert into settings (sheet_url) values (null)");
+  await ana("insert into posts (url, posted_at) values ('https://www.linkedin.com/feed/update/1', now())");
 });
 
 test("the owner sees their rows, nobody else does", async () => {
-  for (const t of ["queue_items", "sources", "settings"]) {
+  for (const t of ["queue_items", "sources", "settings", "posts"]) {
     assert.equal((await ana(`select * from ${t}`)).length, 1, t);
     assert.equal((await ben(`select * from ${t}`)).length, 0, t);
     await assert.rejects(as("anon", null, `select * from ${t}`), /permission denied/, t);
@@ -40,6 +41,7 @@ test("another person cannot change or delete them", async () => {
 });
 test("rows cannot be planted in, or given to, someone else's account", async () => {
   await assert.rejects(ben("insert into queue_items (user_id, topic) values ($1, 'x')", [ANA]), /row-level security/);
+  await assert.rejects(ben("insert into posts (user_id, url, posted_at) values ($1, 'https://www.linkedin.com/x', now())", [ANA]), /row-level security/);
   await assert.rejects(ana("update queue_items set user_id = $1", [BEN]), /row-level security/);
 });
 test("a post is only ready when it has text and a time", async () => {
@@ -52,5 +54,7 @@ test("bad values are refused", async () => {
   await assert.rejects(ana("insert into queue_items (topic, body) values ('x', $1)", ["a".repeat(3001)]), /check constraint/);
   await assert.rejects(ana("insert into sources (host) values ('http://x.com/a')"), /check constraint/);
   await assert.rejects(ana("insert into sources (host) values ('example.com')"), /duplicate key/);
+  await assert.rejects(ana("insert into posts (url, posted_at) values ('https://evil.example/linkedin.com/', now())"), /check constraint/);
+  await assert.rejects(ana("insert into posts (url, posted_at) values ('https://www.linkedin.com/feed/update/1', now())"), /duplicate key/);
   await assert.rejects(ana("update settings set sheet_url = 'https://evil.example'"), /check constraint/);
 });
