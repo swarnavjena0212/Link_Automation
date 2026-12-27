@@ -6,6 +6,7 @@ import { DAY, fmtAgo, fmtDate, fmtDay, fmtNum, fmtTime, minutesOf, toInput } fro
 import { useStore } from "@/lib/store";
 import { Segmented } from "./bits";
 import { Chart } from "./Chart";
+import { PostNow } from "./LinkedIn";
 import { Sheet } from "./Sheet";
 
 const ICON = { like: Heart, comment: MessageCircle, repost: Repeat2 };
@@ -60,7 +61,8 @@ export function QueueSheet({ item, onClose }: { item: QueueItem | "new" | null; 
 }
 
 function Editor({ item, onClose }: { item: QueueItem | null; onClose: () => void }) {
-  const { addItem, updateQueue, removeItem, say } = useStore();
+  const { queue, addItem, updateQueue, removeItem, say } = useStore();
+  const live = item && (queue.find((q) => q.id === item.id) ?? item);
   const [topic, setTopic] = useState(item?.topic ?? "");
   const [body, setBody] = useState(item?.body ?? "");
   const [expert, setExpert] = useState(item?.expert ?? "");
@@ -78,6 +80,7 @@ function Editor({ item, onClose }: { item: QueueItem | null; onClose: () => void
   return (
     <form className="editor" onSubmit={submit} noValidate>
       <h2 className="sheet-title">{item ? "Edit post" : "New post"}</h2>
+      {live?.sending && <PostNow item={live} changed={false} onClose={onClose} />}
       <label>Title, only you see this<input value={topic} maxLength={300} onChange={(e) => setTopic(e.target.value)} aria-invalid={!!error && !topic.trim()} /></label>
       <label>Post text<textarea rows={11} value={body} onChange={(e) => setBody(e.target.value)} aria-invalid={body.length > LIMIT} /></label>
       <p className={`small ${body.length > LIMIT ? "error" : "muted"}`}>{fmtNum(body.length)} of {fmtNum(LIMIT)} characters</p>
@@ -85,9 +88,10 @@ function Editor({ item, onClose }: { item: QueueItem | null; onClose: () => void
       <label>Posting time<input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="editor-actions">
-        <button className="btn">{item ? "Save" : "Add to queue"}</button>
+        <button className="btn" disabled={live?.sending}>{item ? "Save" : "Add to queue"}</button>
         {item && <button type="button" className="btn soft danger" onClick={() => { removeItem(item.id); onClose(); }}>Delete</button>}
       </div>
+      {live && !live.sending && <PostNow item={live} changed={body !== live.body} onClose={onClose} />}
     </form>
   );
 }

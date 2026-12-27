@@ -11,7 +11,7 @@ if (say(url && key, "Both values are set", "Fill in SUPABASE_URL and SUPABASE_PU
     if (say(auth.ok, "Supabase answers", "Supabase refused the connection. Check the URL and key")) {
       const s = await auth.json();
       console.log(s.disable_signup ? "OK    Nobody new can create an account" : "NOTE  Anyone who can open the login page can create an account. They never see your posts");
-      for (const table of ["queue_items", "sources", "settings", "posts"]) {
+      for (const table of ["queue_items", "sources", "settings", "posts", "linkedin_accounts"]) {
         const r = await get(`/rest/v1/${table}?select=*&limit=1`);
         const code = (await r.json().catch(() => ({})))?.code;
         // 42501 is Postgres saying "permission denied", which is what a signed-out visitor should get.

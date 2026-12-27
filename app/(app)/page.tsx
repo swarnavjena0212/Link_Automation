@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Chart, ChartTable } from "@/components/Chart";
 import { Change, Count, Segmented, Switch } from "@/components/bits";
+import { LinkedInRow } from "@/components/LinkedIn";
 import { NextPost } from "@/components/NextPost";
 import { PostSheet, QueueSheet } from "@/components/Sheets";
 import { AGENTS, METRICS, POSTS, series, total, type Metric, type Post, type QueueItem } from "@/lib/data";
@@ -73,6 +74,8 @@ export default function Today() {
           ))}
         </ul>
       </section>
+
+      <LinkedInRow />
 
       <section aria-labelledby="ag">
         <h2 id="ag">Agents</h2>

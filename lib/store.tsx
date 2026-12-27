@@ -4,12 +4,14 @@ import { FINDINGS, PEOPLE, QUEUE, SOURCES, type AgentId, type Finding, type Pers
 import { createItem, createSource, deleteItem, saveSetting, switchSource, updateItem } from "@/app/actions";
 import { settle } from "./queue";
 import { matchScore } from "./scoring";
-import type { MyPost, Workspace } from "./workspace";
+import type { LinkedIn, MyPost, Workspace } from "./workspace";
 
-type Toast = { id: number; text: string; undo?: () => void };
+type Toast = { id: number; text: string; undo?: () => void; href?: string };
 type Patch = Partial<Pick<QueueItem, "topic" | "body" | "expert" | "at" | "status">>;
 type Store = {
   email: string | null; // null while running on sample data
+  linkedin: LinkedIn | null;
+  dropItem: (id: string, alsoSaved?: boolean) => void; markSending: (id: string, on: boolean) => void;
   latest: MyPost[]; // your newest imported posts
   queue: QueueItem[]; updateQueue: (id: string, patch: Patch) => void;
   addItem: (fields: Pick<QueueItem, "topic" | "body" | "expert" | "at">) => string; removeItem: (id: string) => void;
@@ -19,7 +21,7 @@ type Store = {
   sources: Source[]; addSource: (host: string) => void; toggleSource: (id: string) => void;
   agents: Record<AgentId, boolean>; toggleAgent: (id: AgentId) => void;
   sheet: string | null; setSheet: (url: string | null) => void;
-  toast: Toast | null; say: (text: string, undo?: () => void) => void; dismiss: () => void;
+  toast: Toast | null; say: (text: string, undo?: () => void, href?: string) => void; dismiss: () => void;
 };
 const Ctx = createContext<Store | null>(null);
 
@@ -32,7 +34,7 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
   const [sheet, setSheet] = useState<string | null>(workspace?.sheet ?? null);
   const [toast, setToast] = useState<Toast | null>(null);
 
-  const say = useCallback((text: string, undo?: () => void) => setToast({ id: Date.now(), text, undo }), []);
+  const say = useCallback((text: string, undo?: () => void, href?: string) => setToast({ id: Date.now(), text, undo, href }), []);
   const dismiss = useCallback(() => setToast(null), []);
   useEffect(() => {
     if (!toast) return;
@@ -66,6 +68,10 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
   const value: Store = {
     email: workspace?.email ?? null,
     latest: workspace?.latest ?? [],
+    linkedin: workspace?.linkedin ?? null,
+    // A published post has already left the saved queue, so only the screen needs to catch up.
+    dropItem: (id, alsoSaved) => (alsoSaved ? remove(id) : setQueue((q) => q.filter((i) => i.id !== id))),
+    markSending: (id, on) => setQueue((q) => q.map((i) => (i.id === id ? { ...i, sending: on } : i))),
     queue,
     updateQueue: (id, patch) => {
       const was = latest.current.find((i) => i.id === id);

@@ -25,10 +25,11 @@ before(async () => {
   await ana("insert into sources (host) values ('example.com')");
   await ana("insert into settings (sheet_url) values (null)");
   await ana("insert into posts (url, posted_at) values ('https://www.linkedin.com/feed/update/1', now())");
+  await ana("insert into linkedin_accounts (person_id, name, token_sealed, expires_at) values ('abc', 'Ana', 'v1.x', now())");
 });
 
 test("the owner sees their rows, nobody else does", async () => {
-  for (const t of ["queue_items", "sources", "settings", "posts"]) {
+  for (const t of ["queue_items", "sources", "settings", "posts", "linkedin_accounts"]) {
     assert.equal((await ana(`select * from ${t}`)).length, 1, t);
     assert.equal((await ben(`select * from ${t}`)).length, 0, t);
     await assert.rejects(as("anon", null, `select * from ${t}`), /permission denied/, t);
@@ -48,6 +49,13 @@ test("a post is only ready when it has text and a time", async () => {
   await assert.rejects(ana("insert into queue_items (topic, status) values ('x', 'ready')"), /ready_is_complete/);
   await assert.rejects(ana("insert into queue_items (topic, status, publish_at) values ('x', 'ready', now())"), /ready_is_complete/);
   await ana("insert into queue_items (topic, status, publish_at, body) values ('x', 'ready', now(), 'text')");
+});
+test("a post can be claimed for sending once, and only when ready", async () => {
+  const claim = () => ana("update queue_items set sending_at = now() where status = 'ready' and sending_at is null returning id");
+  assert.equal((await claim()).length, 1);
+  assert.equal((await claim()).length, 0);
+  await assert.rejects(ana("update queue_items set sending_at = now() where status = 'draft'"), /only_ready_is_sent/);
+  await assert.rejects(ana("update linkedin_accounts set token_sealed = 'raw-token'"), /check constraint/);
 });
 test("bad values are refused", async () => {
   await assert.rejects(ana("insert into queue_items (topic) values ('   ')"), /check constraint/);

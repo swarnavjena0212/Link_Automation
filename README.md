@@ -2,7 +2,7 @@
 
 A dashboard for running LinkedIn on autopilot: plan posts, see results, collect ideas and choose people to connect with.
 
-**Status:** accounts, login and saving work once Supabase is connected (see [SETUP.md](SETUP.md)). Past posts come from your own LinkedIn download. Results, ideas and people are still sample data.
+**Status:** accounts, login and saving work once Supabase is connected (see [SETUP.md](SETUP.md)). Past posts come from your own LinkedIn download, and Post now publishes an approved post through your own LinkedIn app. Posting on a schedule is not built yet. Results, ideas and people are still sample data.
 
 ```
 npm install

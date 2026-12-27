@@ -17,3 +17,14 @@ About ten minutes. Until you finish, the dashboard keeps running on sample data.
 6. **Check it:** `npm run check`
 
 For the live site, add the same two values in Vercel under **Settings**, then **Environment Variables**, and deploy again.
+
+## Connect LinkedIn
+
+1. Run `supabase/migrations/20261228120000_linkedin.sql` in the Supabase SQL Editor.
+2. At [linkedin.com/developers/apps/new](https://www.linkedin.com/developers/apps/new), create an app.
+3. On **Products**, add **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect**.
+4. On **Auth**, add the redirect URL `https://YOUR-SITE/linkedin/callback`.
+5. In Vercel, add `SITE_URL`, `LINKEDIN_CLIENT_ID` and `LINKEDIN_CLIENT_SECRET` for Production, then deploy again.
+6. On **Today**, press **Connect**. LinkedIn asks for this again about every 60 days.
+
+Never share or commit the client secret. Changing it signs out every LinkedIn connection.

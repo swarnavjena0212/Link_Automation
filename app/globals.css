@@ -227,6 +227,9 @@ textarea { font: inherit; color: inherit; padding: 12px 14px; border: 0; border-
 .editor-actions { display: flex; gap: 10px; margin-top: 4px; } .editor-actions .btn:first-child { flex: 1; } .btn.danger { color: var(--bad); }
 .queue-empty { padding: 48px 24px; text-align: center; display: grid; gap: 6px; }
 
+.post-now { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); } .post-now[role="alert"] { padding: 16px; border: 0; border-radius: 16px; background: var(--fill); }
+.toast a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
 /* Import */
 .drop { display: grid; justify-items: center; gap: 8px; padding: 30px 20px; border: 1.5px dashed color-mix(in srgb, var(--ink-2) 55%, transparent); border-radius: 20px; text-align: center; cursor: pointer; }
 .drop:hover, .drop[data-over] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); } .drop:active { transform: scale(.985); }

@@ -37,7 +37,7 @@ export async function createItem(itemId: string, input: Fields): Promise<Result>
 export async function updateItem(itemId: string, input: Partial<Fields>): Promise<Result> {
   const a = id.safeParse(itemId), b = fields.partial().safeParse(input);
   if (!a.success || !b.success || !Object.keys(b.data).length) return { ok: false };
-  return write("updateItem", ({ db }) => db.from("queue_items").update(row(b.data)).eq("id", a.data).select("id"), true);
+  return write("updateItem", ({ db }) => db.from("queue_items").update(row(b.data)).eq("id", a.data).is("sending_at", null).select("id"), true);
 }
 export async function deleteItem(itemId: string): Promise<Result> {
   const a = id.safeParse(itemId);

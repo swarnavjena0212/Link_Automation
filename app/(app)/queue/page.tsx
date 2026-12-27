@@ -32,12 +32,12 @@ export default function Queue() {
                 <span className="muted small">{[q.expert, q.row && `Sheet row ${q.row}`].filter(Boolean).join(" · ")}</span>
               </div>
               <div className="q-time">
-                <input type="datetime-local" aria-label={`Posting time for ${q.topic}`} value={q.at ? toInput(q.at) : ""}
+                <input type="datetime-local" aria-label={`Posting time for ${q.topic}`} value={q.at ? toInput(q.at) : ""} disabled={q.sending}
                   onChange={(e) => updateQueue(q.id, { at: e.target.value ? new Date(e.target.value).getTime() : null })} />
                 {past && <span className="warn small">This time has passed</span>}
               </div>
               <div className="q-state">
-                {q.status === "review" ? (
+                {q.sending ? <button className="btn soft" onClick={() => setOpen(q)}>Check LinkedIn</button> : q.status === "review" ? (
                   <button className="btn" onClick={() => { updateQueue(q.id, { status: "ready" }); say("Approved", () => updateQueue(q.id, { status: "review" })); }}>Approve</button>
                 ) : <span className={`state ${q.status}`}><S.icon size={16} aria-hidden="true" />{S.label}</span>}
               </div>

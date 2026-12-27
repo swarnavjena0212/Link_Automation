@@ -75,6 +75,7 @@ function ToastView() {
             exit={{ y: -24, opacity: 0, scale: 0.96 }} transition={{ type: "spring", bounce: 0, visualDuration: 0.3 }}>
             <span>{toast.text}</span>
             {toast.undo && <button onClick={() => { toast.undo!(); dismiss(); }}>Undo</button>}
+            {toast.href && <a href={toast.href} target="_blank" rel="noopener noreferrer">View</a>}
           </motion.div>
         )}
       </AnimatePresence>

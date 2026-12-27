@@ -15,6 +15,7 @@ export type Post = {
 export type QueueItem = {
   id: string; row: number | null; topic: string; body: string; expert: string;
   at: number | null; status: "ready" | "review" | "draft";
+  sending?: boolean; // sent to LinkedIn, but LinkedIn never confirmed it
 };
 
 export type Person = {
@@ -35,7 +36,7 @@ export const METRICS: { id: Metric; label: string }[] = [
 ];
 
 export const AGENTS: { id: AgentId; name: string; on: string; off: string; href: string }[] = [
-  { id: "poster", name: "Poster", on: "Publishes your queue on time", off: "Paused. Nothing will go out", href: "/queue" },
+  { id: "poster", name: "Poster", on: "Posting on time isn't built yet. Use Post now", off: "Paused", href: "/queue" },
   { id: "timer", name: "Timekeeper", on: "Watching for the best time to post", off: "Paused. No timing advice", href: "/timing" },
   { id: "scout", name: "Researcher", on: "Reading websites for ideas", off: "Paused. No new ideas", href: "/research" },
   { id: "matcher", name: "Matchmaker", on: "Looking for people worth knowing", off: "Paused. No new people", href: "/people" },
