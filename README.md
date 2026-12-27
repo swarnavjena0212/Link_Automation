@@ -2,16 +2,28 @@
 
 A dashboard for running LinkedIn on autopilot: plan posts, see results, collect ideas and choose people to connect with.
 
-**Status:** interface only. All numbers, posts and people are sample data, and changes reset on refresh.
+**Status:** accounts, login and saving work once Supabase is connected (see [SETUP.md](SETUP.md)). Results, ideas and people are still sample data.
 
 ```
 npm install
 npm run dev
+npm test         # database privacy rules
+npm run check    # is Supabase connected and private?
 ```
 
 | Where | What |
 |---|---|
-| `lib/data.ts` | Sample data and types. Replace these exports when Supabase is connected |
-| `lib/store.tsx` | App state and actions |
+| `lib/data.ts` | Types, and the sample data used until the real source is connected |
+| `lib/store.tsx` | App state. Changes show at once, save behind the scenes, and roll back if saving fails |
+| `app/actions.ts` | Everything the browser can ask the server to save |
+| `lib/workspace.ts` | Loads the signed-in person's data |
+| `supabase/migrations` | The database tables and privacy rules |
 | `lib/scoring.ts` | Decides which people are suggested first |
-| `components/Sky.tsx` | The draggable day view on Today |
+| `components/NextPost.tsx` | The clock and draggable posting time on Today |
+| `lib/timing.ts` | The Timekeeper: decides if a moment is worth posting in |
+| `components/Dial.tsx` | The 24-hour ring on Best time |
+| `components/Earth.tsx` | The planet behind every screen: gestures, cities, arcs |
+| `lib/scene.ts` | Camera, sunlight and "look at" functions the screens call |
+| `lib/earth-gl.ts` | WebGL drawing of the planet |
+
+Earth images are NASA imagery (Blue Marble, Black Marble), taken from the MIT-licensed `three-globe` package.

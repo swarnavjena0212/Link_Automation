@@ -6,7 +6,7 @@ import { fmtAgo } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
 export default function Research() {
-  const { findings, drafted, addDraft, sources, setSources, agents } = useStore();
+  const { findings, drafted, addDraft, sources, addSource, toggleSource, agents } = useStore();
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const add = (e: FormEvent) => {
@@ -15,7 +15,7 @@ export default function Research() {
     try { host = new URL(/^https?:\/\//.test(url.trim()) ? url.trim() : `https://${url.trim()}`).hostname.replace(/^www\./, ""); } catch {}
     if (!host.includes(".")) return setError("Enter a website, like example.com");
     if (sources.some((s) => s.url === host)) return setError("That website is already on the list");
-    setSources((s) => [...s, { id: host, url: host, on: true, checked: "" }]);
+    addSource(host);
     setUrl(""); setError("");
   };
   return (
@@ -24,7 +24,7 @@ export default function Research() {
       <div className="split">
         <section aria-labelledby="ideas">
           <h2 id="ideas">Ideas for your next post</h2>
-          <ul className="ideas">
+          <ul className="glass group ideas">
             {findings.map((f) => {
               const done = drafted.includes(f.id);
               return (
@@ -40,11 +40,11 @@ export default function Research() {
         </section>
         <section aria-labelledby="src">
           <h2 id="src">Websites it reads</h2>
-          <ul className="agents">
+          <ul className="glass group list">
             {sources.map((s) => (
-              <li key={s.id} data-on={s.on}>
-                <div><strong>{s.url}</strong><p className="muted small">{!s.on ? "Off" : s.checked ? `Checked ${s.checked}` : "Not checked yet"}</p></div>
-                <Switch on={s.on} label={`Read ${s.url}`} onChange={() => setSources((l) => l.map((x) => (x.id === s.id ? { ...x, on: !x.on } : x)))} />
+              <li key={s.id} className="item">
+                <div className="grow"><strong>{s.url}</strong><span className="muted small">{!s.on ? "Off" : s.checked ? `Checked ${s.checked}` : "Not checked yet"}</span></div>
+                <Switch on={s.on} label={`Read ${s.url}`} onChange={() => toggleSource(s.id)} />
               </li>
             ))}
           </ul>

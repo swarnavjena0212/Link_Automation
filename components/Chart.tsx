@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { animate, useReducedMotion } from "motion/react";
 
 export type Point = { label: string; value: number; mark?: string };
 
@@ -7,6 +8,16 @@ export type Point = { label: string; value: number; mark?: string };
 function niceTop(v: number) {
   const p = 10 ** Math.floor(Math.log10(v || 1));
   return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((n) => n * p).find((n) => n >= v)!;
+}
+
+/** Stretches a line to `n` points so any two periods can blend into each other. */
+function resample(v: number[], n: number) {
+  if (v.length === n) return v;
+  return Array.from({ length: n }, (_, i) => {
+    const p = (i / Math.max(1, n - 1)) * (v.length - 1);
+    const k = Math.floor(p);
+    return v[k] + ((v[k + 1] ?? v[k]) - v[k]) * (p - k);
+  });
 }
 
 export function Chart({ points, name, format, height = 240 }: { points: Point[]; name: string; format: (n: number) => string; height?: number }) {
@@ -23,7 +34,20 @@ export function Chart({ points, name, format, height = 240 }: { points: Point[];
   const top = niceTop(Math.max(...points.map((p) => p.value)));
   const x = (i: number) => pad.l + (i / Math.max(1, points.length - 1)) * (w - pad.l - pad.r);
   const y = (v: number) => pad.t + (1 - v / top) * (height - pad.t - pad.b);
-  const line = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join("");
+
+  // The line glides from its current shape to the new one when the data changes.
+  const still = useReducedMotion();
+  const [shape, setShape] = useState(() => points.map(() => 0));
+  const live = useRef(shape);
+  useEffect(() => {
+    const goal = points.map((p) => p.value / top);
+    const from = resample(live.current, goal.length);
+    const set = (s: number[]) => { live.current = s; setShape(s); };
+    if (still) return set(goal);
+    const a = animate(0, 1, { type: "spring", bounce: 0, visualDuration: 0.5, onUpdate: (t) => set(goal.map((g, i) => from[i] + (g - from[i]) * t)) });
+    return () => a.stop();
+  }, [points, top, still]);
+  const line = resample(shape, points.length).map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v * top).toFixed(1)}`).join("");
   const every = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(w / 110))));
   const hit = at === null ? null : points[at];
 
@@ -51,9 +75,9 @@ export function Chart({ points, name, format, height = 240 }: { points: Point[];
         {points.map((p, i) => (points.length - 1 - i) % every === 0 && (
           <text key={i} x={x(i)} y={height - 7} className="axis" textAnchor={i === points.length - 1 ? "end" : i === 0 ? "start" : "middle"}>{p.label}</text>
         ))}
+        <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5fb0ff" stopOpacity=".42" /><stop offset="1" stopColor="#5fb0ff" stopOpacity="0" /></linearGradient></defs>
         <path d={`${line}L${x(points.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z`} className="area" />
         <path d={line} className="line" />
-        {points.map((p, i) => p.mark && <circle key={i} cx={x(i)} cy={y(p.value)} r="4.5" className="dot" />)}
         {hit && <line x1={x(at!)} x2={x(at!)} y1={pad.t} y2={y(0)} className="cross" />}
         {hit && <circle cx={x(at!)} cy={y(hit.value)} r="6" className="dot big" />}
       </svg>

@@ -1,10 +1,11 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { Check, CircleDashed, Clock, Sheet as SheetIcon } from "lucide-react";
+import { Check, CircleDashed, Clock, Plus, Sheet as SheetIcon } from "lucide-react";
 import { Head } from "@/components/bits";
 import { QueueSheet } from "@/components/Sheets";
 import type { QueueItem } from "@/lib/data";
 import { toInput } from "@/lib/format";
+import { spring, sun } from "@/lib/scene";
 import { useStore } from "@/lib/store";
 
 const STATUS = {
@@ -13,21 +14,22 @@ const STATUS = {
 
 export default function Queue() {
   const { queue, updateQueue, say } = useStore();
-  const [open, setOpen] = useState<QueueItem | null>(null);
+  const [open, setOpen] = useState<QueueItem | "new" | null>(null);
   const list = [...queue].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
   return (
     <div className="page">
-      <Head title="Queue" />
+      <Head title="Queue"><button className="btn" onClick={() => setOpen("new")}><Plus size={18} aria-hidden="true" />New post</button></Head>
       <SheetLink />
-      <ul className="queue">
+      {!list.length && <div className="glass group queue-empty"><h2>Your queue is empty</h2><p className="muted">Write your first post, give it a time, and it appears here.</p></div>}
+      {!!list.length && <ul className="glass group queue">
         {list.map((q) => {
           const S = STATUS[q.status];
           const past = q.at !== null && q.at < Date.now();
           return (
-            <li key={q.id}>
+            <li key={q.id} onPointerEnter={() => q.at && spring(sun, q.at)} onPointerLeave={() => spring(sun, Date.now())} onFocus={() => q.at && spring(sun, q.at)}>
               <div className="grow">
                 <button className="q-title" onClick={() => setOpen(q)}>{q.topic}</button>
-                <span className="muted small">{q.expert}{q.row ? ` · Sheet row ${q.row}` : ""}</span>
+                <span className="muted small">{[q.expert, q.row && `Sheet row ${q.row}`].filter(Boolean).join(" · ")}</span>
               </div>
               <div className="q-time">
                 <input type="datetime-local" aria-label={`Posting time for ${q.topic}`} value={q.at ? toInput(q.at) : ""}
@@ -42,7 +44,7 @@ export default function Queue() {
             </li>
           );
         })}
-      </ul>
+      </ul>}
       <QueueSheet item={open} onClose={() => setOpen(null)} />
     </div>
   );
@@ -59,10 +61,10 @@ function SheetLink() {
     setSheet(url.trim());
   };
   if (sheet) return (
-    <div className="sheet-link"><SheetIcon size={22} aria-hidden="true" /><p className="grow"><strong>Sheet link added.</strong> Topics will load once the database is connected.</p><button className="link" onClick={() => setSheet(null)}>Change</button></div>
+    <div className="glass group sheet-link"><SheetIcon size={22} aria-hidden="true" /><p className="grow"><strong>Sheet link added.</strong> Reading topics from it is the next thing to build.</p><button className="link" onClick={() => setSheet(null)}>Change</button></div>
   );
   return (
-    <form className="sheet-link" onSubmit={submit} noValidate>
+    <form className="glass group sheet-link" onSubmit={submit} noValidate>
       <SheetIcon size={22} aria-hidden="true" />
       <label className="grow" htmlFor="sheet"><strong>Google Sheet with your topics</strong></label>
       <input id="sheet" type="url" placeholder="https://docs.google.com/spreadsheets/..." value={url} onChange={(e) => setUrl(e.target.value)} aria-invalid={!!error} aria-describedby={error ? "sheet-err" : undefined} />

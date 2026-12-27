@@ -18,13 +18,13 @@ export type QueueItem = {
 };
 
 export type Person = {
-  id: string; name: string; role: string; place: string; hue: number; why: string; message: string;
+  id: string; name: string; role: string; place: string; at: [lat: number, lon: number]; zone: string; why: string; message: string;
   signals: { sharedTopics: string[]; mutuals: number; lastActiveDays: number; repliesOften: boolean };
 };
 
 export type Finding = { id: string; title: string; summary: string; source: string; agoMin: number };
 export type Source = { id: string; url: string; on: boolean; checked: string };
-export type AgentId = "poster" | "scout" | "matcher";
+export type AgentId = "poster" | "timer" | "scout" | "matcher";
 
 export const METRICS: { id: Metric; label: string }[] = [
   { id: "impressions", label: "Impressions" },
@@ -36,6 +36,7 @@ export const METRICS: { id: Metric; label: string }[] = [
 
 export const AGENTS: { id: AgentId; name: string; on: string; off: string; href: string }[] = [
   { id: "poster", name: "Poster", on: "Publishes your queue on time", off: "Paused. Nothing will go out", href: "/queue" },
+  { id: "timer", name: "Timekeeper", on: "Watching for the best time to post", off: "Paused. No timing advice", href: "/timing" },
   { id: "scout", name: "Researcher", on: "Reading websites for ideas", off: "Paused. No new ideas", href: "/research" },
   { id: "matcher", name: "Matchmaker", on: "Looking for people worth knowing", off: "Paused. No new people", href: "/people" },
 ];
@@ -166,11 +167,11 @@ export const SOURCES: Source[] = [
 ];
 
 export const PEOPLE: Person[] = [
-  { id: "n1", name: "Anaya Raman", role: "Head of AI products at a health startup", place: "Bengaluru", hue: 212, why: "Commented on two of your agent posts", message: "Hi Anaya, your question on my agents post stayed with me. Would love to hear how your team handles it.", signals: { sharedTopics: ["AI agents", "Product"], mutuals: 14, lastActiveDays: 0, repliesOften: true } },
-  { id: "n2", name: "Marcus Hale", role: "Founder, developer tools", place: "London", hue: 28, why: "Writes about the same topics and replies to most comments", message: "Hi Marcus, I keep agreeing with your posts on small tools. I write about the same thing from a beginner's side.", signals: { sharedTopics: ["AI agents", "Learning"], mutuals: 3, lastActiveDays: 1, repliesOften: true } },
-  { id: "n3", name: "Sneha Pillai", role: "Strategy consultant", place: "Hyderabad", hue: 168, why: "You both share case study breakdowns", message: "Hi Sneha, your case study notes are the clearest I have read. I would enjoy swapping ideas.", signals: { sharedTopics: ["Strategy"], mutuals: 22, lastActiveDays: 2, repliesOften: false } },
-  { id: "n4", name: "Elena Fischer", role: "Product recruiter", place: "Berlin", hue: 336, why: "Hiring for roles you often write about", message: "Hi Elena, I write about breaking into product. I would love your view on what stands out today.", signals: { sharedTopics: ["Careers", "Product"], mutuals: 6, lastActiveDays: 0, repliesOften: false } },
-  { id: "n5", name: "Karthik Iyer", role: "Data lead at a payments company", place: "Mumbai", hue: 258, why: "Reposted your dashboard post", message: "Hi Karthik, thank you for sharing my dashboard post. What does your team's one chart look like?", signals: { sharedTopics: ["Data"], mutuals: 9, lastActiveDays: 4, repliesOften: true } },
+  { id: "n1", name: "Anaya Raman", role: "Head of AI products at a health startup", place: "Singapore", at: [1.35, 103.8], zone: "Asia/Singapore", why: "Commented on two of your agent posts", message: "Hi Anaya, your question on my agents post stayed with me. Would love to hear how your team handles it.", signals: { sharedTopics: ["AI agents", "Product"], mutuals: 14, lastActiveDays: 0, repliesOften: true } },
+  { id: "n2", name: "Marcus Hale", role: "Founder, developer tools", place: "London", at: [51.5, -0.1], zone: "Europe/London", why: "Writes about the same topics and replies to most comments", message: "Hi Marcus, I keep agreeing with your posts on small tools. I write about the same thing from a beginner's side.", signals: { sharedTopics: ["AI agents", "Learning"], mutuals: 3, lastActiveDays: 1, repliesOften: true } },
+  { id: "n3", name: "Sneha Pillai", role: "Strategy consultant", place: "Dubai", at: [25.2, 55.3], zone: "Asia/Dubai", why: "You both share case study breakdowns", message: "Hi Sneha, your case study notes are the clearest I have read. I would enjoy swapping ideas.", signals: { sharedTopics: ["Strategy"], mutuals: 22, lastActiveDays: 2, repliesOften: false } },
+  { id: "n4", name: "Elena Fischer", role: "Product recruiter", place: "Berlin", at: [52.5, 13.4], zone: "Europe/Berlin", why: "Hiring for roles you often write about", message: "Hi Elena, I write about breaking into product. I would love your view on what stands out today.", signals: { sharedTopics: ["Careers", "Product"], mutuals: 6, lastActiveDays: 0, repliesOften: false } },
+  { id: "n5", name: "Karthik Iyer", role: "Data lead at a payments company", place: "New York", at: [40.7, -74], zone: "America/New_York", why: "Reposted your dashboard post", message: "Hi Karthik, thank you for sharing my dashboard post. What does your team's one chart look like?", signals: { sharedTopics: ["Data"], mutuals: 9, lastActiveDays: 4, repliesOften: true } },
 ];
 
 /** Share of your followers online, one value per hour from midnight. */
@@ -183,4 +184,5 @@ export function online(min: number) {
   const [a, b, c, d] = [-1, 0, 1, 2].map((k) => AUDIENCE[(i + k + 24) % 24]);
   return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 }
-export const BEST_MIN = AUDIENCE.indexOf(Math.max(...AUDIENCE)) * 60;
+/** How busy each weekday is next to the busiest one, Sunday first. */
+export const DAY_WEIGHT = [0.42, 0.86, 1, 0.97, 0.92, 0.74, 0.36];
