@@ -2,7 +2,7 @@
 
 A dashboard for running LinkedIn on autopilot: plan posts, see results, collect ideas and choose people to connect with.
 
-**Status:** accounts, login and saving work once Supabase is connected (see [SETUP.md](SETUP.md)). Past posts come from your own LinkedIn download, and Post now publishes an approved post through your own LinkedIn app. With the Poster switched on, approved posts publish at their time. Results, ideas and people are still sample data.
+**Status:** accounts, login and saving work once Supabase is connected (see [SETUP.md](SETUP.md)). Past posts come from your own LinkedIn download, and Post now publishes an approved post through your own LinkedIn app. With the Poster switched on, approved posts publish at their time. Posts can come from a Google Sheet and wait for approval. Likes, ideas and people are still sample data.
 
 ```
 npm install
@@ -18,6 +18,8 @@ npm run check    # is Supabase connected and private?
 | `app/actions.ts` | Everything the browser can ask the server to save |
 | `lib/workspace.ts` | Loads the signed-in person's data |
 | `supabase/migrations` | The database tables and privacy rules |
+| `lib/sheet.ts` | Reads the Google Sheet: headings, dates, times, and what to say when a cell is unclear |
+| `app/sheet/route.ts` | Downloads the sheet and brings the plan up to date |
 | `lib/scoring.ts` | Decides which people are suggested first |
 | `components/NextPost.tsx` | Today: picks the one thing to do now, and the clock with its draggable posting time |
 | `components/You.tsx` | The side panel with the LinkedIn connection, agents and sign out |

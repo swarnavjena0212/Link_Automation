@@ -4,8 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, CircleDashed, Clock, Plus, Sheet as SheetIcon } from "lucide-react";
 import { Orbit, TURN, type Day } from "@/components/Orbit";
 import type { QueueItem } from "@/lib/data";
-import { atDay, dayOffset, fmtDay, fmtTime, minutesOf } from "@/lib/format";
+import { atDay, dayOffset, fmtAgo, fmtDay, fmtTime, minutesOf } from "@/lib/format";
 import { CITIES, homeCity, launch } from "@/lib/scene";
+import { HEADINGS, sheetRef } from "@/lib/sheet";
 import { useNow, useStore } from "@/lib/store";
 import { DAYS, bestMinute, nextSlot } from "@/lib/timing";
 
@@ -91,24 +92,44 @@ function Row({ q, now }: { q: QueueItem; now: number }) {
 }
 
 function SheetLink() {
-  const { sheet, setSheet } = useStore();
+  const { sheet, sheetNews: news, readSheet, dropSheet, say, email } = useStore();
+  const now = useNow();
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(url.trim())) return setError("Paste the full link to a Google Sheet. It starts with docs.google.com/spreadsheets.");
+    if (news.reading) return;
+    if (!sheetRef(url)) return setError("Paste the full link to a Google Sheet, copied from your browser's address bar.");
     setError("");
-    setSheet(url.trim());
+    setError((await readSheet(url.trim())) ?? "");
   };
   if (sheet) return (
-    <div className="glass group sheet-link"><SheetIcon size={22} aria-hidden="true" /><p className="grow"><strong>Sheet link added.</strong> Reading topics from it is the next thing to build.</p><button className="link" onClick={() => setSheet(null)}>Change</button></div>
+    <div className="glass group sheet-link">
+      <SheetIcon size={22} aria-hidden="true" />
+      <div className="grow" role="status">
+        <strong>{news.reading ? "Reading your sheet…" : news.error ? "Your sheet couldn't be read" : email ? "Your sheet is connected" : "Sheet link added"}</strong>
+        <p className={`small ${news.error ? "warn" : "muted"}`}>{news.error ?? (!email ? "Sign in to read it." : news.at ? `Checked ${now - news.at < 60_000 ? "just now" : fmtAgo(Math.floor((now - news.at) / 60_000))}. New rows wait for your OK.` : "New rows wait for your OK.")}</p>
+        {!news.error && !!news.notes.length && <ul className="notes small warn">{news.notes.slice(0, 5).map((n) => <li key={n}>{n}</li>)}{news.notes.length > 5 && <li>And {news.notes.length - 5} more.</li>}</ul>}
+      </div>
+      <a className="link" href={sheet} target="_blank" rel="noopener noreferrer">Open sheet</a>
+      <button className="link" disabled={news.reading} onClick={dropSheet}>Disconnect</button>
+      {email && <button className="btn soft" disabled={news.reading} onClick={() => void readSheet()}>Check now</button>}
+    </div>
   );
+  // Tabs between the headings put each one in its own column when pasted.
+  const copy = () => navigator.clipboard.writeText(HEADINGS.join("\t")).then(() => say("Copied. Click the first cell of your sheet and paste"), () => say(`Type these in the first row: ${HEADINGS.join(", ")}`));
   return (
     <form className="glass group sheet-link" onSubmit={submit} noValidate>
       <SheetIcon size={22} aria-hidden="true" />
-      <label className="grow" htmlFor="sheet"><strong>Your list of topics</strong></label>
-      <input id="sheet" type="url" placeholder="https://docs.google.com/spreadsheets/..." value={url} onChange={(e) => setUrl(e.target.value)} aria-invalid={!!error} aria-describedby={error ? "sheet-err" : undefined} />
-      <button className="btn soft">Add sheet</button>
+      <div className="grow">
+        <label htmlFor="sheet"><strong>Fill your plan from a Google Sheet</strong></label>
+        <p className="small muted">First row: {HEADINGS.join(", ")}. Then press Share and choose Anyone with the link, Viewer. Anyone who has the link can read it.</p>
+      </div>
+      <button type="button" className="link" onClick={copy}>Copy headings</button>
+      <div className="sheet-url">
+        <input id="sheet" type="url" placeholder="https://docs.google.com/spreadsheets/..." value={url} onChange={(e) => setUrl(e.target.value)} aria-invalid={!!error} aria-describedby={error ? "sheet-err" : undefined} />
+        <button className="btn soft" disabled={news.reading}>{news.reading ? "Reading…" : "Connect"}</button>
+      </div>
       {error && <p id="sheet-err" className="error" role="alert">{error}</p>}
     </form>
   );

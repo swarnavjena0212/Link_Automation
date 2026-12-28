@@ -36,3 +36,12 @@ Never share or commit the client secret. Changing it signs out every LinkedIn co
 3. Open **You** (top right) and switch the **Poster** on. It starts off, and nothing publishes until you do this.
 
 Only approved posts go out. One that is more than 15 minutes late waits for you instead. To stop the clock itself: `select cron.unschedule('sundial-due-posts');`
+
+## Fill your plan from a Google Sheet
+
+1. Run `supabase/migrations/20261228210000_sheet.sql` in the Supabase SQL Editor, then deploy.
+2. Make a sheet whose first row is `Topic`, `Expert`, `Post text`, `Date`, `Time`. Write dates like `5 Jan 2027` and times like `9:00 AM`. No time means 9:00 AM.
+3. In the sheet, press **Share** and set General access to **Anyone with the link**, **Viewer**. Anyone who has the link can read it, so keep private notes elsewhere.
+4. On **Plan**, scroll to **Google Sheet**, paste the link and press **Connect**.
+
+The sheet is read when you open the dashboard, when you come back to it, and when you press **Check now**. New and changed posts wait for your approval. Edits made in the dashboard win over the sheet, removing a row leaves its post in the plan, and posted or deleted rows don't come back.

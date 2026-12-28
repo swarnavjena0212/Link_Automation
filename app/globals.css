@@ -165,8 +165,8 @@ td { padding: 10px; border-top: 1px solid var(--line); }
 
 /* Queue */
 .sheet-link { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 14px 20px; margin-bottom: 20px; }
-.sheet-link > svg { color: var(--ink-2); flex: none; } .sheet-link strong { font-weight: 500; }
-.sheet-link input { flex: 1 1 280px; } .sheet-link .grow { flex: 1 1 220px; }
+.sheet-link > svg { color: var(--ink-2); flex: none; align-self: flex-start; margin-top: 3px; } .sheet-link strong { font-weight: 500; }
+.sheet-url { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 10px; } .sheet-link input { flex: 1 1 280px; } .notes { margin-top: 6px; padding-left: 18px; } .sheet-link .grow { flex: 1 1 220px; }
 .state { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
 .state.ready svg { color: var(--good); }
 

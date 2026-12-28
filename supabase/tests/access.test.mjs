@@ -26,10 +26,11 @@ before(async () => {
   await ana("insert into settings (sheet_url) values (null)");
   await ana("insert into posts (url, posted_at) values ('https://www.linkedin.com/feed/update/1', now())");
   await ana("insert into linkedin_accounts (person_id, name, token_sealed, expires_at) values ('abc', 'Ana', 'v1.x', now())");
+  await ana("insert into sheet_rows (key, sheet, row_number, item_id, topic, expert, body) values ('t|', 's#', 2, gen_random_uuid(), 't', '', '')");
 });
 
 test("the owner sees their rows, nobody else does", async () => {
-  for (const t of ["queue_items", "sources", "settings", "posts", "linkedin_accounts"]) {
+  for (const t of ["queue_items", "sources", "settings", "posts", "linkedin_accounts", "sheet_rows"]) {
     assert.equal((await ana(`select * from ${t}`)).length, 1, t);
     assert.equal((await ben(`select * from ${t}`)).length, 0, t);
     await assert.rejects(as("anon", null, `select * from ${t}`), /permission denied/, t);

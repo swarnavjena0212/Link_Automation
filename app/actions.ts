@@ -85,7 +85,7 @@ export async function removePosts(): Promise<Result> {
 const setting = z.union([
   z.strictObject({ poster_on: z.boolean() }), z.strictObject({ timer_on: z.boolean() }),
   z.strictObject({ scout_on: z.boolean() }), z.strictObject({ matcher_on: z.boolean() }),
-  z.strictObject({ sheet_url: z.string().max(500).regex(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/).nullable() }),
+  z.strictObject({ sheet_url: z.null() }), // choosing a sheet goes through app/sheet/route.ts
 ]);
 export async function saveSetting(input: z.infer<typeof setting>): Promise<Result> {
   const a = setting.safeParse(input);
