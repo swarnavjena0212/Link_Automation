@@ -76,7 +76,7 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
     updateQueue: (id, patch) => {
       const was = latest.current.find((i) => i.id === id);
       if (!was) return;
-      const now = settle({ ...was, ...patch });
+      const now = settle({ ...was, ...patch, problem: null });
       const back = Object.fromEntries([...Object.keys(patch), "status"].map((k) => [k, was[k as keyof QueueItem]]));
       setQueue((q) => q.map((i) => (i.id === id ? now : i)));
       save(() => updateItem(id, { ...patch, status: now.status }), () => setQueue((q) => q.map((i) => (i.id === id ? { ...i, ...back } : i))));
@@ -124,6 +124,7 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
     toggleAgent: (id) => {
       const on = !agents[id];
       setAgents((a) => ({ ...a, [id]: on }));
+      if (id === "poster" && workspace) say(on ? "On. Approved posts now publish to LinkedIn at their time" : "Off. Nothing publishes by itself");
       save(() => saveSetting({ [`${id}_on`]: on } as Parameters<typeof saveSetting>[0]), () => setAgents((a) => ({ ...a, [id]: !on })));
     },
     sheet,

@@ -33,6 +33,8 @@ export async function finishConnect(env: Env, code: string) {
   return { token: token.access_token, expiresAt: new Date(Date.now() + token.expires_in * 1000), personId: who.sub, name: who.name.slice(0, 200) };
 }
 
+export const postUrl = (urn: string) => (urn ? `https://www.linkedin.com/feed/update/${encodeURIComponent(urn)}` : null);
+
 /** "unknown" means LinkedIn may or may not have published it, so it must not be retried blindly. */
 export type Sent = { state: "posted"; urn: string } | { state: "refused"; status: number } | { state: "unknown" };
 

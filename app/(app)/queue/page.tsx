@@ -12,8 +12,14 @@ const STATUS = {
   ready: { label: "Ready", icon: Check }, review: { label: "Needs your OK", icon: Clock }, draft: { label: "Draft", icon: CircleDashed },
 };
 
+const PROBLEM = {
+  refused: "LinkedIn didn't accept this. Nothing was published",
+  limit: "LinkedIn's daily limit was reached. Nothing was published",
+  login: "LinkedIn needs connecting again. Nothing was published",
+};
+
 export default function Queue() {
-  const { queue, updateQueue, say } = useStore();
+  const { queue, updateQueue, say, agents, email } = useStore();
   const [open, setOpen] = useState<QueueItem | "new" | null>(null);
   const list = [...queue].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
   return (
@@ -34,11 +40,11 @@ export default function Queue() {
               <div className="q-time">
                 <input type="datetime-local" aria-label={`Posting time for ${q.topic}`} value={q.at ? toInput(q.at) : ""} disabled={q.sending}
                   onChange={(e) => updateQueue(q.id, { at: e.target.value ? new Date(e.target.value).getTime() : null })} />
-                {past && <span className="warn small">This time has passed</span>}
+                {q.problem ? <span className="warn small">{PROBLEM[q.problem]}</span> : past && !q.sending && <span className="warn small">{email && agents.poster && q.status === "ready" && Date.now() - q.at! < 900_000 ? "Going out now. Refresh to check" : "This time has passed"}</span>}
               </div>
               <div className="q-state">
                 {q.sending ? <button className="btn soft" onClick={() => setOpen(q)}>Check LinkedIn</button> : q.status === "review" ? (
-                  <button className="btn" onClick={() => { updateQueue(q.id, { status: "ready" }); say("Approved", () => updateQueue(q.id, { status: "review" })); }}>Approve</button>
+                  <button className="btn" onClick={() => { updateQueue(q.id, { status: "ready" }); say(email && agents.poster && !past ? "Approved. It publishes at its time" : "Approved", () => updateQueue(q.id, { status: "review" })); }}>Approve</button>
                 ) : <span className={`state ${q.status}`}><S.icon size={16} aria-hidden="true" />{S.label}</span>}
               </div>
             </li>

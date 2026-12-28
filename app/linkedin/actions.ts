@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { consentUrl, linkedinEnv, publish } from "@/lib/linkedin";
+import { consentUrl, linkedinEnv, postUrl, publish } from "@/lib/linkedin";
 import { open } from "@/lib/seal";
 import { cookieOptions } from "@/lib/supabase/config";
 import { session } from "@/lib/supabase/server";
@@ -49,7 +49,7 @@ export async function postNow(itemId: string, seen: string): Promise<PostResult>
     return { state: "failed", why: sent.status === 401 ? "Your LinkedIn connection has ended. Connect again from Today." : sent.status === 429 ? "LinkedIn's daily limit is reached. Try again tomorrow." : "LinkedIn didn't accept this post. Nothing was published." };
   }
   // It is public now. A problem below must never look like a failed post.
-  const url = sent.urn ? `https://www.linkedin.com/feed/update/${encodeURIComponent(sent.urn)}` : null;
+  const url = postUrl(sent.urn);
   if (url) {
     const saved = await me.db.from("posts").upsert({ user_id: me.userId, url, body: won[0].body, posted_at: new Date().toISOString() }, { onConflict: "user_id,url" });
     if (saved.error) console.error("Saving a published post failed:", saved.error.code);

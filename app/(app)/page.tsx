@@ -9,13 +9,15 @@ import { PostSheet, QueueSheet } from "@/components/Sheets";
 import { AGENTS, METRICS, POSTS, series, total, type Metric, type Post, type QueueItem } from "@/lib/data";
 import { dayOffset, fmtDate, fmtDay, fmtNum } from "@/lib/format";
 import { titleOf } from "@/lib/linkedin-import";
-import { useStore } from "@/lib/store";
+import { useNow, useStore } from "@/lib/store";
 import { signOut } from "@/app/actions";
 
 const show = (m: Metric) => (n: number) => (m === "rate" ? `${n.toFixed(1)}%` : fmtNum(n));
 
 export default function Today() {
-  const { next, agents, toggleAgent, sources, email, latest } = useStore();
+  const { next, agents, toggleAgent, sources, email, latest, linkedin } = useStore();
+  const now = useNow();
+  const connected = !!linkedin?.account && linkedin.account.until > now;
   const reading = sources.filter((s) => s.on).length;
   const [metric, setMetric] = useState<Metric>("impressions");
   const [days, setDays] = useState(30);
@@ -82,7 +84,7 @@ export default function Today() {
         <ul className="glass group list">
           {AGENTS.map((a) => (
             <li key={a.id} className="item">
-              <div className="grow"><Link href={a.href}><strong>{a.name}</strong></Link><span className="muted small">{!agents[a.id] ? a.off : a.id === "scout" ? `Reading ${reading} website${reading === 1 ? "" : "s"} for ideas` : a.on}</span></div>
+              <div className="grow"><Link href={a.href}><strong>{a.name}</strong></Link><span className="muted small">{!agents[a.id] ? a.off : a.id === "poster" && linkedin && !connected ? "Connect LinkedIn first. Nothing can go out yet" : a.id === "scout" ? `Reading ${reading} website${reading === 1 ? "" : "s"} for ideas` : a.on}</span></div>
               <Switch on={agents[a.id]} onChange={() => toggleAgent(a.id)} label={`${a.name} agent`} />
             </li>
           ))}

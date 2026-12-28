@@ -28,4 +28,4 @@ export async function proxy(request: NextRequest) {
   return away;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|earth/|icon.svg|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!linkedin/due$|_next/static|_next/image|earth/|icon.svg|favicon.ico).*)"] };
