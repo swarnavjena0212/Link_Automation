@@ -5,8 +5,10 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { hasLink, samePost } from "@/lib/linkedin-import";
 import { cookieOptions, RETURNING } from "@/lib/supabase/config";
 import { serverClient, session } from "@/lib/supabase/server";
+import { loadPosts } from "@/lib/workspace";
 
 type Result = { ok: boolean };
 const id = z.uuid();
@@ -59,12 +61,23 @@ const imported = z.array(z.strictObject({
   body: z.string().max(4000),
   at: z.number().int().min(0).max(8.64e15),
 })).min(1).max(200);
-/** Adds posts from a LinkedIn download. One that is already here is refreshed, not doubled. */
+/**
+ * Adds posts from a LinkedIn download. One that is already here is refreshed, not doubled.
+ * Posts from the smaller download have no link, so they are matched by words and date: they
+ * never sit beside the full version, and give way to it when it arrives.
+ */
 export async function importPosts(input: z.infer<typeof imported>): Promise<Result> {
   const a = imported.safeParse(input);
   if (!a.success) return { ok: false };
-  return write("importPosts", ({ db, userId }) => db.from("posts").upsert(
-    a.data.map((p) => ({ user_id: userId, url: p.url, body: p.body.replaceAll("\0", ""), posted_at: new Date(p.at).toISOString() })), { onConflict: "user_id,url" }));
+  const here = await loadPosts();
+  if (!here) return { ok: false };
+  const full = [...here, ...a.data].filter(hasLink);
+  const add = a.data.filter((p) => hasLink(p) || !full.some((f) => samePost(p, f)));
+  const stale = here.filter((p) => !hasLink(p) && full.some((f) => samePost(p, f))).map((p) => p.id);
+  const saved = !add.length ? { ok: true } : await write("importPosts", ({ db, userId }) => db.from("posts").upsert(
+    add.map((p) => ({ user_id: userId, url: p.url, body: p.body.replaceAll("\0", ""), posted_at: new Date(p.at).toISOString() })), { onConflict: "user_id,url" }));
+  if (!saved.ok || !stale.length) return saved;
+  return write("importPosts (replace)", ({ db, userId }) => db.from("posts").delete().eq("user_id", userId).in("id", stale));
 }
 export async function removePosts(): Promise<Result> {
   return write("removePosts", ({ db, userId }) => db.from("posts").delete().eq("user_id", userId));

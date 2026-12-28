@@ -84,6 +84,7 @@ function Importer({ onClose, has }: { onClose: () => void; has: number }) {
         <section aria-live="polite">
           <h3>Found {fmtNum(found.posts.length)} {found.posts.length === 1 ? "post" : "posts"}</h3>
           <ul className="found">{found.posts.slice(0, 3).map((p) => <li key={p.url}>{titleOf(p.body)}<span className="muted small">{fmtDate(p.at)} {new Date(p.at).getFullYear()}</span></li>)}</ul>
+          {found.partial && <p className="muted small">This is LinkedIn&apos;s smaller download. It only has posts you made with a photo, and LinkedIn turned emoji and symbols into question marks. Import the larger download later and it will replace these.</p>}
           {found.skipped > 0 && <p className="muted small">{fmtNum(found.skipped)} {found.skipped === 1 ? "row" : "rows"} had no usable date or link and will be left out.</p>}
         </section>
       )}

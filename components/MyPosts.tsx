@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { ExternalLink, Upload } from "lucide-react";
 import { fmtDay, fmtNum, fmtTime, minutesOf } from "@/lib/format";
-import { titleOf } from "@/lib/linkedin-import";
+import { hasLink, titleOf } from "@/lib/linkedin-import";
 import type { MyPost } from "@/lib/workspace";
 import { Count, Head } from "./bits";
 import { Chart } from "./Chart";
@@ -69,7 +69,7 @@ export function MyPosts({ posts }: { posts: MyPost[] }) {
           <p className="muted">{when(open.at)}, {fmtTime(minutesOf(open.at))}</p>
           <h2 className="sheet-title">{titleOf(open.body)}</h2>
           {open.body && <p className="post-body">{open.body}</p>}
-          <a className="link" href={open.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />&nbsp;View on LinkedIn</a>
+          <a className="link" href={open.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />&nbsp;{hasLink(open) ? "View on LinkedIn" : "See your posts on LinkedIn"}</a>
           <p className="muted small">LinkedIn&apos;s file doesn&apos;t include likes or impressions, so they aren&apos;t shown.</p>
         </>
       )}</Sheet>

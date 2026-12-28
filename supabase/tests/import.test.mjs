@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { deflateRawSync } from "node:zlib";
-import { parseShares, readExport, titleOf } from "../../lib/linkedin-import.ts";
+import { hasLink, parseShares, readExport, samePost, titleOf } from "../../lib/linkedin-import.ts";
 
 const HEAD = "Date,ShareLink,ShareCommentary,SharedUrl,MediaUrl,Visibility\n";
 const link = (n) => `https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A${n}`;
@@ -44,4 +44,30 @@ test("titles stay short", () => {
   assert.equal(titleOf("\n\n First line \nSecond"), "First line");
   assert.equal(titleOf(""), "Repost, no text added");
   assert.ok(titleOf("a".repeat(500)).length <= 90);
+});
+
+const PHOTOS = `Date/Time,Media Description,Media Link
+"You uploaded a feed photo on December 11, 2026 at 10:45 AM (GMT)","AI, now. ??
+
+Second line",
+"You uploaded a feed photo on June 9, 2026 at 12:05 PM (GMT)", -,https://media.licdn.com/a
+"You uploaded a feed photo on June 9, 2026 at 12:05 PM (GMT)",Two days,
+"You uploaded a feed photo on June 9, 2026 at 12:05 PM (GMT)", -,https://media.licdn.com/b
+"You uploaded a profile photo on February 12, 2022 at 10:36 AM (GMT)",me,https://media.licdn.com/c
+`;
+test("reads photo posts from the smaller download when there is no list of posts", async () => {
+  const { posts, partial } = await readExport(zip([["messages.csv", "secret"], ["Rich_Media.csv", PHOTOS]]));
+  assert.equal(partial, true);
+  assert.deepEqual(posts.map((p) => [p.body, p.at]), [["AI, now. ??\n\nSecond line", Date.UTC(2026, 11, 11, 10, 45)], ["Two days", Date.UTC(2026, 5, 9, 12, 5)]]);
+  assert.ok(posts.every((p) => !hasLink(p)) && new Set(posts.map((p) => p.url)).size === 2);
+  const both = await readExport(zip([["Rich_Media.csv", PHOTOS], ["Shares.csv", CSV]]));
+  assert.ok(!both.partial && both.posts.every(hasLink));
+  await assert.rejects(readExport(zip([["Rich_Media.csv", "Date/Time,Media Description,Media Link\n"]])), /no posts in that ZIP/);
+});
+test("knows a photo post and its full version are the same", () => {
+  const at = Date.UTC(2026, 11, 11), photo = { body: "AI just stopped. ???? It costs ?200", at };
+  assert.ok(samePost(photo, { body: "AI just stopped. 🤖🚀 It costs ₹200", at: at + 60_000 }));
+  assert.ok(!samePost(photo, { body: photo.body, at: at + 5 * 86_400_000 }));
+  assert.ok(!samePost(photo, { body: "Something else", at }));
+  assert.ok(!samePost({ body: "???", at }, { body: "🎉", at }));
 });

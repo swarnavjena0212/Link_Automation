@@ -1,10 +1,16 @@
 /**
  * Reads the posts out of LinkedIn's "Get a copy of your data" download: the ZIP itself,
- * or the Shares.csv inside it. Runs in the browser, so the rest of that file (messages,
+ * or the Shares.csv inside it. The smaller ("Basic") ZIP has no Shares.csv, only the words
+ * that went with each photo, in Rich_Media.csv. Runs in the browser, so the rest of that file (messages,
  * contacts) never leaves the computer.
  */
 export type ImportedPost = { url: string; body: string; at: number };
-export type ImportResult = { posts: ImportedPost[]; skipped: number };
+/** `partial`: read from the smaller download, so only posts with a photo, and no links. */
+export type ImportResult = { posts: ImportedPost[]; skipped: number; partial?: boolean };
+
+/** Photo posts come without a link. They get this one, which opens the owner's own activity, plus their time to tell them apart. */
+const NO_LINK = "https://www.linkedin.com/in/me/recent-activity/all/#photo-";
+export const hasLink = (p: { url: string }) => !p.url.startsWith(NO_LINK);
 
 /** A problem worth explaining to the person, in words they can act on. */
 export class ImportError extends Error {}
@@ -16,12 +22,18 @@ export async function readExport(file: Blob): Promise<ImportResult> {
   const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   const zipped = head[0] === 0x50 && head[1] === 0x4b;
   if (!zipped && file.size > MAX_CSV) throw new ImportError("That file is too big to be a list of posts. Choose the ZIP from LinkedIn, or Shares.csv.");
-  return parseShares(zipped ? await sharesFromZip(file) : await file.text());
+  if (!zipped) { const text = await file.text(); return isPhotoList(text) ? parsePhotos(text) : parseShares(text); }
+  const shares = await fromZip(file, /(^|\/)shares[^/]*\.csv$/i);
+  if (shares !== null) return parseShares(shares);
+  const photos = await fromZip(file, /(^|\/)rich_media\.csv$/i);
+  const found = photos === null ? null : parsePhotos(photos);
+  if (found?.posts.length) return found;
+  throw new ImportError("There are no posts in that ZIP. Ask LinkedIn for the larger download, which includes everything.");
 }
 
 /* ---------- ZIP: read the list of contents at the end, then only the one file we need ---------- */
 
-async function sharesFromZip(file: Blob): Promise<string> {
+async function fromZip(file: Blob, wanted: RegExp): Promise<string | null> {
   const broken = new ImportError("That ZIP couldn't be opened. Download it from LinkedIn again.");
   const tailAt = Math.max(0, file.size - 65_557);
   const tail = new DataView(await file.slice(tailAt).arrayBuffer());
@@ -35,7 +47,7 @@ async function sharesFromZip(file: Blob): Promise<string> {
   for (let p = 0; p + 46 <= dir.byteLength && dir.getUint32(p, true) === 0x02014b50;) {
     const nameLen = dir.getUint16(p + 28, true);
     const name = new TextDecoder().decode(new Uint8Array(dir.buffer, p + 46, nameLen));
-    if (/(^|\/)shares[^/]*\.csv$/i.test(name) && !name.startsWith("__MACOSX")) {
+    if (wanted.test(name) && !name.startsWith("__MACOSX")) {
       const method = dir.getUint16(p + 10, true), packed = dir.getUint32(p + 20, true), at = dir.getUint32(p + 42, true);
       const local = new DataView(await file.slice(at, at + 30).arrayBuffer());
       if (local.byteLength < 30 || local.getUint32(0, true) !== 0x04034b50) throw broken;
@@ -47,7 +59,7 @@ async function sharesFromZip(file: Blob): Promise<string> {
     }
     p += 46 + nameLen + dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true);
   }
-  throw new ImportError("There are no posts in that ZIP. Ask LinkedIn for the larger download, which includes everything.");
+  return null;
 }
 
 /** Counts as it goes, so a tiny ZIP can't unpack into something enormous. */
@@ -108,6 +120,28 @@ export function parseShares(text: string): ImportResult {
     posts.set(link, { url: link, at: when, body: cleanBody(r[body] ?? "") });
   }
   return { posts: [...posts.values()].sort((a, b) => b.at - a.at), skipped };
+}
+
+const isPhotoList = (text: string) => /^\uFEFF?"?Date\/Time"?,"?Media Description/i.test(text);
+
+/** Photos added to posts, with the words of the post. Profile photos and photos without words are left out. */
+export function parsePhotos(text: string): ImportResult {
+  const posts = new Map<number, ImportedPost>();
+  for (const [what = "", words = ""] of parseCsv(text)) {
+    const m = what.trim().match(/^You uploaded a feed \w+ on ([A-Z][a-z]+ \d{1,2}, \d{4}) at (\d{1,2}:\d\d [AP]M) \(GMT\)$/);
+    const at = m ? Date.parse(`${m[1]} ${m[2]} GMT`) : NaN, body = cleanBody(words);
+    if (Number.isNaN(at) || !/[^\s-]/.test(body)) continue;
+    // Several photos in one post share its time; keep the fullest text.
+    if (body.length > (posts.get(at)?.body.length ?? 0)) posts.set(at, { url: NO_LINK + at, at, body });
+  }
+  return { posts: [...posts.values()].sort((a, b) => b.at - a.at), skipped: 0, partial: true };
+}
+
+// The smaller download turns emoji, dashes and accents into "?", so only plain letters and digits are compared.
+const plain = (body: string) => body.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 80);
+/** Whether a post read from a photo is the same as one with a link: same opening words, within two days. */
+export function samePost(a: { body: string; at: number }, b: { body: string; at: number }) {
+  return Math.abs(a.at - b.at) <= 2 * 86_400_000 && plain(a.body) !== "" && plain(a.body) === plain(b.body);
 }
 
 /** Times without a timezone are read as UTC. */
