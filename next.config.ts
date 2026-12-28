@@ -7,6 +7,10 @@ const csp = [
 ].join("; ");
 
 const config: NextConfig = {
+  redirects: async () => [
+    { source: "/queue", destination: "/plan", permanent: false },
+    { source: "/posts", destination: "/results", permanent: false },
+  ],
   headers: async () => [{ source: "/(.*)", headers: [
     { key: "Content-Security-Policy", value: csp },
     { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },

@@ -3,7 +3,7 @@ import type { AgentId, QueueItem, Source } from "./data";
 import { linkedinEnv } from "./linkedin";
 import { session } from "./supabase/server";
 
-export type Workspace = { userId: string; email: string; queue: QueueItem[]; sources: Source[]; agents: Record<AgentId, boolean>; sheet: string | null; latest: MyPost[]; linkedin: LinkedIn };
+export type Workspace = { userId: string; email: string; queue: QueueItem[]; sources: Source[]; agents: Record<AgentId, boolean>; sheet: string | null; linkedin: LinkedIn };
 /** `available`: the app's LinkedIn keys are in place. The token itself never leaves the server. */
 export type LinkedIn = { available: boolean; account: { name: string; until: number } | null };
 
@@ -11,20 +11,18 @@ export type LinkedIn = { available: boolean; account: { name: string; until: num
 export async function loadWorkspace(): Promise<Workspace | null> {
   const me = await session();
   if (!me) return null;
-  const [queue, sources, settings, posts, linkedin] = await Promise.all([
+  const [queue, sources, settings, linkedin] = await Promise.all([
     me.db.from("queue_items").select("id, sheet_row, topic, body, expert, publish_at, status, sending_at, problem").order("publish_at", { nullsFirst: false }).limit(500),
     me.db.from("sources").select("id, host, enabled, last_checked_at").order("created_at").limit(200),
     me.db.from("settings").select("sheet_url, poster_on, timer_on, scout_on, matcher_on").maybeSingle(),
-    me.db.from("posts").select("id, url, body, posted_at").order("posted_at", { ascending: false }).limit(3),
     me.db.from("linkedin_accounts").select("name, expires_at").maybeSingle(),
   ]);
-  const error = queue.error ?? sources.error ?? settings.error ?? posts.error ?? linkedin.error;
+  const error = queue.error ?? sources.error ?? settings.error ?? linkedin.error;
   if (error) { console.error("Loading the workspace failed:", error.code, error.message); throw new Error("Could not load the workspace"); }
   const s = settings.data;
   return {
     userId: me.userId, email: me.email, sheet: s?.sheet_url ?? null,
     linkedin: { available: !!linkedinEnv(), account: linkedin.data ? { name: linkedin.data.name, until: Date.parse(linkedin.data.expires_at) } : null },
-    latest: posts.data!.map((p) => ({ id: p.id, url: p.url, body: p.body, at: Date.parse(p.posted_at) })),
     agents: { poster: s?.poster_on ?? false, timer: s?.timer_on ?? true, scout: s?.scout_on ?? true, matcher: s?.matcher_on ?? true },
     queue: queue.data!.map((q) => ({ id: q.id, row: q.sheet_row, topic: q.topic, body: q.body, expert: q.expert, at: q.publish_at ? Date.parse(q.publish_at) : null, status: q.status, sending: q.sending_at !== null, problem: q.problem })),
     sources: sources.data!.map((x) => ({ id: x.id, url: x.host, on: x.enabled, checked: x.last_checked_at ? new Date(x.last_checked_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "" })),

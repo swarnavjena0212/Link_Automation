@@ -37,7 +37,7 @@ export const METRICS: { id: Metric; label: string }[] = [
 ];
 
 export const AGENTS: { id: AgentId; name: string; on: string; off: string; href: string }[] = [
-  { id: "poster", name: "Poster", on: "Publishes approved posts at their time", off: "Off. Approved posts wait for you", href: "/queue" },
+  { id: "poster", name: "Poster", on: "Publishes approved posts at their time", off: "Off. Approved posts wait for you", href: "/plan" },
   { id: "timer", name: "Timekeeper", on: "Watching for the best time to post", off: "Paused. No timing advice", href: "/timing" },
   { id: "scout", name: "Researcher", on: "Reading websites for ideas", off: "Paused. No new ideas", href: "/research" },
   { id: "matcher", name: "Matchmaker", on: "Looking for people worth knowing", off: "Paused. No new people", href: "/people" },
@@ -157,7 +157,7 @@ export const QUEUE: QueueItem[] = [
 
 export const FINDINGS: Finding[] = [
   { id: "f1", title: "Small teams are moving from chatbots to agents that finish tasks", summary: "Fits your AI agents posts, which get your most comments.", source: "example-ai-weekly.com", agoMin: 24 },
-  { id: "f2", title: "Hiring managers now ask for a link, not a resume", summary: "A good follow-up to the careers post in your queue.", source: "example-careers.com", agoMin: 130 },
+  { id: "f2", title: "Hiring managers now ask for a link, not a resume", summary: "A good follow-up to the careers post in your plan.", source: "example-careers.com", agoMin: 130 },
   { id: "f3", title: "Why short product specs get read and long ones do not", summary: "Close to your best post this month.", source: "example-product.blog", agoMin: 320 },
   { id: "f4", title: "A plain-language guide to evaluating AI answers", summary: "People asked about this in your comments.", source: "example-ai-weekly.com", agoMin: 1500 },
 ];

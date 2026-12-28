@@ -6,7 +6,7 @@ import { animate, motionValue, type MotionValue } from "motion/react";
 
 export type LatLon = [lat: number, lon: number];
 export type City = { name: string; at: LatLon; zone: string };
-export type View = "today" | "timing" | "posts" | "queue" | "research" | "people";
+export type View = "today" | "timing" | "plan" | "results" | "research" | "people";
 
 export const CITIES: City[] = [
   { name: "New Delhi", at: [28.6, 77.2], zone: "Asia/Kolkata" },
@@ -43,7 +43,7 @@ export function timeIn(zone: string, ts: number) {
 
 /* ---------- live values, all springs ---------- */
 const v = (n: number) => motionValue(n);
-export const cam = { x: v(0), y: v(0), r: v(1), lat: v(0), lon: v(0), glow: v(0), nudgeLat: v(0), nudgeLon: v(0) };
+export const cam = { x: v(0), y: v(0), r: v(1), lat: v(0), lon: v(0), glow: v(0), nudgeLat: v(0), nudgeLon: v(0), turn: v(0) }; // turn: extra spin while you turn the days on Plan
 export const sun = v(0); // timestamp the sunlight belongs to
 export const link = { to: null as LatLon | null, name: "", grow: v(0) }; // the arc on People
 export type Flight = { from: LatLon; to: LatLon; start: number; ms: number };
@@ -65,6 +65,11 @@ export function dialSpot(w: number, h: number) {
   if (w <= 960) { const r = Math.min(w * 0.275, 150); return { x: w / 2, y: 74 + r * 1.62, r }; }
   return { x: w * 0.72, y: h * 0.54, r: Math.min(h * 0.265, w * 0.165) };
 }
+/** The planet on Plan, and the path the days take around it. */
+export function orbitSpot(w: number, h: number) {
+  if (w < 760) return { x: w / 2, y: Math.max(230, h * 0.33), r: w * 0.25, rx: w * 0.82, ry: 74 };
+  return { x: w / 2, y: Math.max(300, h * 0.4), r: Math.min(h * 0.2, w * 0.15), rx: Math.min(w * 0.42, 640), ry: Math.max(84, h * 0.13) };
+}
 function framing(name: View, w: number, h: number) {
   const phone = w < 760;
   const [lat, lon] = homeCity().at;
@@ -77,9 +82,9 @@ function framing(name: View, w: number, h: number) {
   if (name === "people") return phone
     ? { x: w / 2, y: h * 0.165, r: w * 0.62, lat: 15, lon, glow: 0.55 }
     : { x: w * 0.73, y: h * 0.54, r: Math.min(h * 0.4, w * 0.25), lat: 15, lon, glow: 1 };
-  if (name === "posts") return { x: w * 0.5, y: h * 0.62 + w * 0.95, r: w * 0.95, lat: lat - 55, lon: lon + 20, glow: 0.7 };
-  const right = name === "queue";
-  return { x: right ? w * 1.02 : w * -0.02, y: h * 0.66, r: Math.max(h * 0.62, w * 0.36), lat: 10, lon: lon + (right ? -30 : 30), glow: phone ? 0.4 : 0.75 };
+  if (name === "plan") { const { x, y, r } = orbitSpot(w, h); return { x, y, r, lat: 14, lon, glow: 1 }; }
+  if (name === "results") return { x: w * 0.5, y: h * 0.62 + w * 0.95, r: w * 0.95, lat: lat - 55, lon: lon + 20, glow: 0.7 };
+  return { x: w * -0.02, y: h * 0.66, r: Math.max(h * 0.62, w * 0.36), lat: 10, lon: lon + 30, glow: phone ? 0.4 : 0.75 };
 }
 const near = (from: number, to: number) => from + ((((to - from) % 360) + 540) % 360) - 180; // shortest way round
 
@@ -89,6 +94,7 @@ export function go(name: View, seconds = 1.1) {
   spring(cam.x, f.x, seconds); spring(cam.y, f.y, seconds); spring(cam.r, f.r, seconds);
   spring(cam.lat, f.lat, seconds); spring(cam.lon, near(cam.lon.get(), f.lon), seconds); spring(cam.glow, f.glow, seconds);
   if (name !== "people") spring(link.grow, 0, 0.3);
+  cam.turn.jump(near(0, cam.turn.get())); spring(cam.turn, 0, seconds);
 }
 export function resize() {
   const f = framing(view, innerWidth, innerHeight);

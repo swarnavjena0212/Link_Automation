@@ -1,9 +1,10 @@
 "use client";
 import { useMemo, useState, type FormEvent } from "react";
-import { Heart, MessageCircle, Repeat2 } from "lucide-react";
+import { Clock, Heart, MessageCircle, Repeat2 } from "lucide-react";
 import { activityFor, type Activity, type Post, type QueueItem } from "@/lib/data";
 import { DAY, fmtAgo, fmtDate, fmtDay, fmtNum, fmtTime, minutesOf, toInput } from "@/lib/format";
-import { useStore } from "@/lib/store";
+import { useNow, useStore } from "@/lib/store";
+import { nextBest } from "@/lib/timing";
 import { Segmented } from "./bits";
 import { Chart } from "./Chart";
 import { PostNow } from "./LinkedIn";
@@ -55,26 +56,29 @@ function PostDetail({ post }: { post: Post }) {
 
 const LIMIT = 3000; // LinkedIn's own limit for one post
 
-/** Write or edit a queued post. Pass "new" to start an empty one. */
-export function QueueSheet({ item, onClose }: { item: QueueItem | "new" | null; onClose: () => void }) {
-  return <Sheet open={!!item} onClose={onClose} title={item === "new" ? "New post" : "Edit post"}>{item && <Editor item={item === "new" ? null : item} onClose={onClose} />}</Sheet>;
+/** Write or edit a post. Any screen opens it with `write` from the store. */
+export function QueueSheet() {
+  const { writing, write } = useStore();
+  const close = () => write(null);
+  return <Sheet open={!!writing} onClose={close} title={writing?.item ? "Edit post" : "New post"}>{writing && <Editor item={writing.item ?? null} start={writing.at} onClose={close} />}</Sheet>;
 }
 
-function Editor({ item, onClose }: { item: QueueItem | null; onClose: () => void }) {
-  const { queue, addItem, updateQueue, removeItem, say } = useStore();
+function Editor({ item, start, onClose }: { item: QueueItem | null; start?: number; onClose: () => void }) {
+  const { queue, addItem, updateQueue, removeItem, say, agents } = useStore();
+  const best = nextBest(useNow());
   const live = item && (queue.find((q) => q.id === item.id) ?? item);
   const [topic, setTopic] = useState(item?.topic ?? "");
   const [body, setBody] = useState(item?.body ?? "");
   const [expert, setExpert] = useState(item?.expert ?? "");
-  const [at, setAt] = useState(item?.at ? toInput(item.at) : "");
+  const [at, setAt] = useState(item?.at ? toInput(item.at) : start ? toInput(start) : "");
   const [error, setError] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!topic.trim()) return setError("Give the post a title, so you can find it in your queue.");
+    if (!topic.trim()) return setError("Give the post a title, so you can find it in your plan.");
     if (body.length > LIMIT) return setError(`LinkedIn allows ${fmtNum(LIMIT)} characters. This is ${fmtNum(body.length - LIMIT)} over.`);
     const fields = { topic: topic.trim(), body, expert: expert.trim(), at: at ? new Date(at).getTime() : null };
     if (item) updateQueue(item.id, fields); else addItem(fields);
-    say(item ? "Changes saved" : "Added to your queue");
+    say(item ? "Changes saved" : "Added to your plan");
     onClose();
   };
   return (
@@ -86,9 +90,10 @@ function Editor({ item, onClose }: { item: QueueItem | null; onClose: () => void
       <p className={`small ${body.length > LIMIT ? "error" : "muted"}`}>{fmtNum(body.length)} of {fmtNum(LIMIT)} characters</p>
       <label>Subject<input value={expert} maxLength={100} placeholder="For example, AI agents" onChange={(e) => setExpert(e.target.value)} /></label>
       <label>Posting time<input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
+      {agents.timer && toInput(best.at) !== at && at !== (start ? toInput(start) : null) && <button type="button" className="chip" onClick={() => setAt(toInput(best.at))}><Clock size={16} aria-hidden="true" />Use the best time: {fmtDay(best.at)}, {fmtTime(best.min)}</button>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="editor-actions">
-        <button className="btn" disabled={live?.sending}>{item ? "Save" : "Add to queue"}</button>
+        <button className="btn" disabled={live?.sending}>{item ? "Save" : "Add to plan"}</button>
         {item && <button type="button" className="btn soft danger" onClick={() => { removeItem(item.id); onClose(); }}>Delete</button>}
       </div>
       {live && !live.sending && <PostNow item={live} changed={body !== live.body} onClose={onClose} />}

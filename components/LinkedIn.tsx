@@ -10,17 +10,22 @@ const RESULT: Record<string, string> = {
   connected: "LinkedIn is connected", cancelled: "LinkedIn wasn't connected. You pressed cancel", failed: "Couldn't connect LinkedIn. Try again",
 };
 
-/** The connection row on Today. */
-export function LinkedInRow() {
-  const { linkedin, say } = useStore();
-  const [busy, setBusy] = useState(false);
-  const [sure, setSure] = useState(false);
+/** Says how connecting went, once LinkedIn sends you back. Runs where it is always on screen. */
+export function useLinkedInResult() {
+  const { say } = useStore();
   useEffect(() => {
     const result = new URLSearchParams(location.search).get("linkedin");
     if (!result) return;
     history.replaceState(null, "", location.pathname);
     if (Object.hasOwn(RESULT, result)) say(RESULT[result]);
   }, [say]);
+}
+
+/** The connection row in You. */
+export function LinkedInRow() {
+  const { linkedin, say } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState(false);
   if (!linkedin) return null;
   const { account, available } = linkedin;
   const live = account && account.until > Date.now();
@@ -37,8 +42,8 @@ export function LinkedInRow() {
   };
   return (
     <section aria-labelledby="li">
-      <h2 id="li">LinkedIn</h2>
-      <div className="glass group list"><div className="item">
+      <h3 id="li">LinkedIn</h3>
+      <div className="group list plain"><div className="item">
         <div className="grow">
           <strong>{live ? account.name : account ? "Your connection has ended" : available ? "Not connected" : "Not set up yet"}</strong>
           <span className="muted small">{live ? `Connected until ${fmtDate(account.until)}` : available ? "Connect to publish approved posts" : "Waiting for your LinkedIn app"}</span>
@@ -77,7 +82,7 @@ export function PostNow({ item, changed, onClose }: { item: QueueItem; changed: 
     <div className="post-now" role="alert">
       <p><strong>Check LinkedIn first.</strong> LinkedIn didn&apos;t confirm this post, so it may or may not be published.</p>
       <div className="editor-actions">
-        <button type="button" className="btn" disabled={step === "busy"} onClick={() => { dropItem(item.id, true); say("Removed from your queue"); onClose(); }}>It&apos;s there</button>
+        <button type="button" className="btn" disabled={step === "busy"} onClick={() => { dropItem(item.id, true); say("Removed from your plan"); onClose(); }}>It&apos;s there</button>
         <button type="button" className="btn soft" disabled={step === "busy"} onClick={retry}>It isn&apos;t there</button>
       </div>
       {error && <p className="error">{error}</p>}

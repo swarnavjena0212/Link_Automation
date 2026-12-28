@@ -1,24 +1,29 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { CalendarClock, ChartNoAxesColumn, Clock, Newspaper, Sunrise, UsersRound } from "lucide-react";
-import { StoreProvider, useNow, useStore } from "@/lib/store";
-import { levelOf, scoreAt } from "@/lib/timing";
+import { CalendarClock, ChartNoAxesColumn, Compass, Sunrise } from "lucide-react";
+import { StoreProvider, useStore } from "@/lib/store";
+import { lightAt } from "@/lib/daylight";
+import { minutesOf } from "@/lib/format";
+import { sun } from "@/lib/scene";
 import type { Workspace } from "@/lib/workspace";
 import { Earth } from "./Earth";
+import { Quick } from "./Quick";
+import { QueueSheet } from "./Sheets";
+import { You } from "./You";
 
 const NAV = [
   { href: "/", label: "Today", icon: Sunrise },
-  { href: "/timing", label: "Best time", icon: Clock },
-  { href: "/posts", label: "Posts", icon: ChartNoAxesColumn },
-  { href: "/queue", label: "Queue", icon: CalendarClock },
-  { href: "/research", label: "Research", icon: Newspaper },
-  { href: "/people", label: "People", icon: UsersRound },
+  { href: "/plan", label: "Plan", icon: CalendarClock },
+  { href: "/results", label: "Results", icon: ChartNoAxesColumn },
+  { href: "/research", label: "Discover", icon: Compass },
 ];
-// Signed in, your queue is real. These parts still wait for LinkedIn and the other agents.
-const SAMPLE: Record<string, string> = { "/": "Sample results", "/timing": "Sample activity", "/research": "Sample ideas", "/people": "Sample people" };
+/** Screens that belong to a tab without being one. */
+const HOME: Record<string, string> = { "/timing": "/plan", "/people": "/research" };
+// Signed in, your posts are real. These parts still wait for real numbers.
+const SAMPLE: Record<string, string> = { "/plan": "Sample activity", "/timing": "Sample activity", "/research": "Sample ideas", "/people": "Sample people" };
 const noop = () => () => {};
 
 export function Shell({ workspace, children }: { workspace: Workspace | null; children: ReactNode }) {
@@ -30,6 +35,7 @@ export function Shell({ workspace, children }: { workspace: Workspace | null; ch
         <Nav ready={ready} />
         {ready && <Earth />}
         <main id="main">{ready ? children : <div className="boot" />}</main>
+        {ready && <><Light /><QueueSheet /></>}
         <ToastView />
       </StoreProvider>
     </MotionConfig>
@@ -38,31 +44,42 @@ export function Shell({ workspace, children }: { workspace: Workspace | null; ch
 
 function Nav({ ready }: { ready: boolean }) {
   const path = usePathname();
-  const { queue, agents, email } = useStore();
-  const now = useNow();
-  const good = ready && agents.timer && levelOf(scoreAt(now)) !== "quiet";
+  const { queue, email, next } = useStore();
   const waiting = queue.filter((q) => q.status === "review").length;
   return (
     <header className="nav">
       <a className="skip" href="#main">Skip to content</a>
       <Link href="/" className="brand">Sundial</Link>
       <nav className="tabs" aria-label="Main">
-        {NAV.map(({ href, label, icon: Icon }) => {
-          const on = path === href;
+        {NAV.filter((n) => email === null || n.href !== "/research").map(({ href, label, icon: Icon }) => {
+          const on = (HOME[path] ?? path) === href;
           return (
             <Link key={href} href={href} className="tab" aria-current={on ? "page" : undefined}>
               {on && <motion.span layoutId="tab" className="tab-bg" transition={{ type: "spring", bounce: 0, visualDuration: 0.3 }} />}
               <Icon size={22} strokeWidth={1.7} aria-hidden="true" />
               <span>{label}</span>
-              {href === "/timing" && good && <i className="now-dot" role="img" aria-label="Now is a good time to post" />}
-              {href === "/queue" && waiting > 0 && <b className="count" aria-label={`${waiting} need your OK`}>{waiting}</b>}
+              {href === "/plan" && waiting > 0 && <b className="count" aria-label={`${waiting} need your OK`}>{waiting}</b>}
             </Link>
           );
         })}
       </nav>
-      <span className="sample">{email === null ? "Sample data" : SAMPLE[path]}</span>
+      <div className="corner">
+        <span className="sample">{email === null ? "Sample data" : path === "/" ? next && "Sample activity" : SAMPLE[path]}</span>
+        {ready && <><Quick /><You /></>}
+      </div>
     </header>
   );
+}
+
+/** The accent colour is the colour of the light: orange at dawn, blue by day, violet at night. */
+function Light() {
+  useEffect(() => {
+    let was = "";
+    const paint = (ts: number) => { const c = lightAt(minutesOf(ts)); if (c !== was) document.documentElement.style.setProperty("--sun", was = c); };
+    paint(sun.get() || Date.now());
+    return sun.on("change", paint);
+  }, []);
+  return null;
 }
 
 function ToastView() {

@@ -19,7 +19,8 @@ npm run check    # is Supabase connected and private?
 | `lib/workspace.ts` | Loads the signed-in person's data |
 | `supabase/migrations` | The database tables and privacy rules |
 | `lib/scoring.ts` | Decides which people are suggested first |
-| `components/NextPost.tsx` | The clock and draggable posting time on Today |
+| `components/NextPost.tsx` | Today: picks the one thing to do now, and the clock with its draggable posting time |
+| `components/You.tsx` | The side panel with the LinkedIn connection, agents and sign out |
 | `lib/timing.ts` | The Timekeeper: decides if a moment is worth posting in |
 | `components/Dial.tsx` | The 24-hour ring on Best time |
 | `components/Earth.tsx` | The planet behind every screen: gestures, cities, arcs |

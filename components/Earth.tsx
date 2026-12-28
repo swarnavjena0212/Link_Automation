@@ -88,7 +88,7 @@ export function Earth() {
     g.addEventListener("pointerdown", down); g.addEventListener("pointermove", move);
     g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
 
-    const shift = () => (view === "today" ? scrollY * 0.7 : view === "timing" ? scrollY : 0);
+    const shift = () => (view === "today" ? scrollY * 0.7 : view === "timing" || view === "plan" ? scrollY : 0);
     // Slow graphics chip? Trade a little sharpness for smooth motion.
     let raf = 0, last = 0, slow = 0;
     const tick = (now: number) => {
@@ -103,7 +103,7 @@ export function Earth() {
       }
       last = now;
       dirty = false;
-      const lat = cam.lat.get() + cam.nudgeLat.get(), lon = cam.lon.get() + cam.nudgeLon.get();
+      const lat = cam.lat.get() + cam.nudgeLat.get(), lon = cam.lon.get() + cam.nudgeLon.get() + cam.turn.get();
       const f = { x: cam.x.get(), y: cam.y.get() - shift(), r: cam.r.get(), lat, lon, glow: cam.glow.get() * (view === "today" ? Math.max(0.35, 1 - scrollY / innerHeight) : 1), sun: toView(vec(subsolar(sun.get())), lat, lon) };
       earth?.draw(f, scale);
       drawOver(ctx, f, sharp, now);
@@ -118,7 +118,7 @@ export function Earth() {
   }, []);
 
   return (
-    <div className="space" aria-hidden="true">
+    <div className="space" data-view={nameOf(path)} aria-hidden="true">
       <canvas ref={stars} className="stars" />
       <canvas ref={globe} className="globe" />
       <canvas ref={over} className="over" />

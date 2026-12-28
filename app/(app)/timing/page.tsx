@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { animate, useMotionValue, useMotionValueEvent, useReducedMotion } from "motion/react";
 import { Dial } from "@/components/Dial";
-import { atDay, fmtDay, fmtIn, fmtTime, minutesOf } from "@/lib/format";
+import { atDay, dayOffset, fmtDay, fmtIn, fmtTime, minutesOf } from "@/lib/format";
 import { spring, sun } from "@/lib/scene";
 import { useNow, useStore } from "@/lib/store";
 import { DAYS, SLOT, bestMinute, busyHours, levelOf, nextBest, nextSlot, rival, scoreAt, type Level } from "@/lib/timing";
@@ -17,13 +19,21 @@ const range = (a: number, b: number) => {
 };
 
 export default function Timing() {
-  const { queue, next, updateQueue, say, agents, toggleAgent } = useStore();
+  const { queue, next: soonest, updateQueue, say, agents, toggleAgent, write } = useStore();
+  const router = useRouter();
+  const wanted = useSearchParams().get("post");
+  // Plan sends you here for one post. Opened any other way, it is about your next one.
+  const chosen = queue.find((q) => q.id === wanted && !q.sending);
+  const next = chosen ?? soonest;
   const now = useNow();
   const still = useReducedMotion();
   // Minutes since midnight today, so dragging past midnight simply keeps counting.
   const nowMin = minutesOf(now);
   const first = nextSlot(now);
-  const [picked, setPicked] = useState<number | null>(null); // null = follow the clock
+  const [picked, setPicked] = useState<number | null>(() => {
+    const d = chosen?.at ? dayOffset(chosen.at, now) : -1; // start where the post already is
+    return d >= 0 && d < DAYS && chosen!.at! > now ? d * 1440 + minutesOf(chosen!.at!) : null;
+  }); // null = follow the clock
   const sel = picked ?? nowMin;
   const day = Math.min(DAYS - 1, Math.floor(sel / 1440));
 
@@ -63,7 +73,8 @@ export default function Timing() {
     if (!next) return;
     const { id, at: was } = next;
     updateQueue(id, { at: target });
-    say(`Moved to ${label}`, () => updateQueue(id, { at: was }));
+    say(`${was ? "Moved to" : "Set for"} ${label}`, () => updateQueue(id, { at: was }));
+    if (chosen) router.push(`/plan?day=${dayOffset(target, now)}`);
   };
 
   if (!agents.timer) return (
@@ -80,15 +91,17 @@ export default function Timing() {
         onHold={() => { mark.stop(); sun.stop(); }} onDrag={(m) => { mark.set(m); setPicked(snap(m)); }} onDrop={(m, v) => pick(m + project(v), v)} onPick={(m) => pick(m)} />
       <div className="page timing">
         <div className="advice">
+          <Link href="/plan" className="link back"><ChevronLeft size={18} aria-hidden="true" />Plan</Link>
+          {chosen && <p className="for">{chosen.topic}</p>}
           <p className="ask">{picked === null ? "Is now a good time to post?" : `Is ${fmtDay(at).toLowerCase() === "today" || day === 1 ? fmtDay(at).toLowerCase() : fmtDay(at)}, ${fmtTime(sel)} a good time?`}</p>
           <h1 className={`verdict ${level}`} aria-live="polite">{picked === null && level === "great" ? "Post now" : picked !== null && level === "quiet" ? "Too quiet" : ANSWER[level]}</h1>
           <p>{level === "great" ? "This is when most of your followers are active." : level === "good" ? "Plenty of followers are active, but not the most." : "Few of your followers are active."} It&apos;s {score}% as busy as the best hour of your week.</p>
           {!isBest && <p className="better">Best time coming up: <button className="link inline" onClick={() => pick(best.day * 1440 + best.min)}>{fmtDay(best.at)}, {fmtTime(best.min)}</button> <span className="muted">{fmtIn(best.at - now)}</span></p>}
           {isBest && <p className="better">This is the best time coming up, {fmtIn(best.at - now)}.</p>}
           <div className="advice-actions">
-            {!next ? <Link className="btn" href="/queue">Choose a post to schedule</Link>
-              : next.at === target ? <p className="set">Your next post is already set for {label}</p>
-              : <button className="btn" onClick={move}>Move next post to {label}</button>}
+            {!next ? <button className="btn" onClick={() => write({ at: target })}>Write a post for {label}</button>
+              : next.at === target ? <p className="set">{chosen ? "This post" : "Your next post"} is already set for {label}</p>
+              : <button className="btn" onClick={move}>{chosen ? (chosen.at ? "Move to" : "Set for") : "Move next post to"} {label}</button>}
             {picked !== null && <button className="btn soft" onClick={toNow}>Back to now</button>}
           </div>
           {clash && next && <p className="warn small">Another post goes out within 12 hours of this, so they may compete.</p>}

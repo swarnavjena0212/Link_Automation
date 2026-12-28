@@ -33,7 +33,7 @@ export async function postNow(itemId: string, seen: string): Promise<PostResult>
   if (!f.success || !env || !me) return { state: "failed", why: "That didn't work. Refresh the page and try again." };
   const { data: account } = await me.db.from("linkedin_accounts").select("person_id, token_sealed, expires_at").maybeSingle();
   const token = account && Date.parse(account.expires_at) > Date.now() ? open(account.token_sealed, env.secret, me.userId) : null;
-  if (!account || !token) return { state: "failed", why: "Your LinkedIn connection has ended. Connect again from Today." };
+  if (!account || !token) return { state: "failed", why: "Your LinkedIn connection has ended. Open You, at the top right, to connect again." };
 
   // Only one request can win this, so two clicks or two tabs never publish twice.
   const { data: won, error } = await me.db.from("queue_items").update({ sending_at: new Date().toISOString() })
@@ -46,7 +46,7 @@ export async function postNow(itemId: string, seen: string): Promise<PostResult>
   if (sent.state === "unknown") return { state: "check" };
   if (sent.state === "refused") {
     await release();
-    return { state: "failed", why: sent.status === 401 ? "Your LinkedIn connection has ended. Connect again from Today." : sent.status === 429 ? "LinkedIn's daily limit is reached. Try again tomorrow." : "LinkedIn didn't accept this post. Nothing was published." };
+    return { state: "failed", why: sent.status === 401 ? "Your LinkedIn connection has ended. Open You, at the top right, to connect again." : sent.status === 429 ? "LinkedIn's daily limit is reached. Try again tomorrow." : "LinkedIn didn't accept this post. Nothing was published." };
   }
   // It is public now. A problem below must never look like a failed post.
   const url = postUrl(sent.urn);

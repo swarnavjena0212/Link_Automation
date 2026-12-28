@@ -4,46 +4,30 @@ import { ExternalLink, Upload } from "lucide-react";
 import { fmtDay, fmtNum, fmtTime, minutesOf } from "@/lib/format";
 import { hasLink, titleOf } from "@/lib/linkedin-import";
 import type { MyPost } from "@/lib/workspace";
-import { Count, Head } from "./bits";
-import { Chart } from "./Chart";
+import { Head } from "./bits";
 import { ImportSheet } from "./ImportSheet";
 import { Sheet } from "./Sheet";
+import { TimeMachine } from "./TimeMachine";
 
 const PAGE = 50;
 const when = (at: number) => (Date.now() - at < 300 * 86_400_000 ? fmtDay(at) : new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
-
-/** Posts per month for the last 12 months, oldest first. */
-function byMonth(posts: MyPost[]) {
-  const now = new Date();
-  const points = Array.from({ length: 12 }, (_, i) => ({ value: 0, label: new Date(now.getFullYear(), now.getMonth() - 11 + i, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) }));
-  for (const p of posts) {
-    const d = new Date(p.at);
-    const i = 11 - ((now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth());
-    if (points[i]) points[i].value++;
-  }
-  return points;
-}
 
 export function MyPosts({ posts }: { posts: MyPost[] }) {
   const [importing, setImporting] = useState(false);
   const [open, setOpen] = useState<MyPost | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [find, setFind] = useState("");
-  const months = useMemo(() => byMonth(posts), [posts]);
+  const moments = useMemo(() => posts.map((p) => ({ id: p.id, at: p.at, title: titleOf(p.body) })), [posts]);
   const list = useMemo(() => { const q = find.trim().toLowerCase(); return q ? posts.filter((p) => p.body.toLowerCase().includes(q)) : posts; }, [posts, find]);
-  const button = <button className="btn" onClick={() => setImporting(true)}><Upload size={18} aria-hidden="true" />{posts.length ? "Import again" : "Import from LinkedIn"}</button>;
+  const button = <button className={posts.length ? "btn soft" : "btn"} onClick={() => setImporting(true)}><Upload size={18} aria-hidden="true" />{posts.length ? "Import again" : "Import from LinkedIn"}</button>;
 
   return (
-    <div className="page">
+    <>
+    {!!posts.length && <TimeMachine items={moments} onOpen={(i) => setOpen(posts[i])} />}
+    <div className={posts.length ? "page after" : "page"}>
       {posts.length ? (
         <>
-          <p className="mega"><Count value={posts.length} format={fmtNum} /></p>
-          <p className="mega-note">{posts.length === 1 ? "post" : "posts"} since {new Date(posts[posts.length - 1].at).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</p>
-          <section className="glass group results" aria-label="Posts per month">
-            <h2 className="chart-title">Posts per month</h2>
-            <Chart name="Posts" points={months} format={fmtNum} height={190} />
-          </section>
-          <Head title="Posts">{button}</Head>
+          <header className="head"><div><h2 className="big">All your posts</h2><p className="muted">{fmtNum(posts.length)} since {new Date(posts[posts.length - 1].at).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}. Likes and impressions appear here once LinkedIn shares them.</p></div>{button}</header>
           <input type="search" className="find" placeholder="Search your posts" aria-label="Search your posts" value={find} onChange={(e) => { setFind(e.target.value); setShown(PAGE); }} />
           {list.length ? (
             <ul className="glass group list">
@@ -56,7 +40,7 @@ export function MyPosts({ posts }: { posts: MyPost[] }) {
         </>
       ) : (
         <>
-          <Head title="Posts" />
+          <Head title="Results" />
           <div className="glass group queue-empty">
             <h2>Bring in your past posts</h2>
             <p className="muted">LinkedIn can give you a file of everything you&apos;ve posted. Add it here to see it all in one place.</p>
@@ -75,5 +59,6 @@ export function MyPosts({ posts }: { posts: MyPost[] }) {
       )}</Sheet>
       <ImportSheet open={importing} onClose={() => setImporting(false)} has={posts.length} />
     </div>
+    </>
   );
 }

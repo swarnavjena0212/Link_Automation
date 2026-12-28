@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
 import { MapPin, UserPlus, X } from "lucide-react";
@@ -16,7 +17,7 @@ export default function People() {
   const choose = (p: Person, yes: boolean) => { setDir(yes ? 1 : -1); if (yes) launch([p.at], 1000); decide(p, yes); };
   return (
     <div className="page">
-      <Head title="People" />
+      <Head title="People"><nav className="seg" aria-label="Discover"><Link href="/research">Ideas</Link><Link href="/people" aria-current="page">People</Link></nav></Head>
       <div className="people">
         <section aria-label="Suggested people">
           <div className="deck">

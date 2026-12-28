@@ -4,15 +4,18 @@ import { FINDINGS, PEOPLE, QUEUE, SOURCES, type AgentId, type Finding, type Pers
 import { createItem, createSource, deleteItem, saveSetting, switchSource, updateItem } from "@/app/actions";
 import { settle } from "./queue";
 import { matchScore } from "./scoring";
-import type { LinkedIn, MyPost, Workspace } from "./workspace";
+import type { LinkedIn, Workspace } from "./workspace";
 
 type Toast = { id: number; text: string; undo?: () => void; href?: string };
+/** What the editor is open on: a saved post, or a new one that may already have a time. */
+export type Writing = { item?: QueueItem; at?: number };
 type Patch = Partial<Pick<QueueItem, "topic" | "body" | "expert" | "at" | "status">>;
 type Store = {
   email: string | null; // null while running on sample data
   linkedin: LinkedIn | null;
   dropItem: (id: string, alsoSaved?: boolean) => void; markSending: (id: string, on: boolean) => void;
-  latest: MyPost[]; // your newest imported posts
+  writing: Writing | null; write: (w: Writing | null) => void; // the post editor, open from any screen
+  you: boolean; setYou: (open: boolean) => void; // the side panel with your connection and agents
   queue: QueueItem[]; updateQueue: (id: string, patch: Patch) => void;
   addItem: (fields: Pick<QueueItem, "topic" | "body" | "expert" | "at">) => string; removeItem: (id: string) => void;
   addDraft: (f: Finding) => void; next: QueueItem | undefined;
@@ -32,6 +35,8 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
   const [sources, setSources] = useState(workspace?.sources ?? SOURCES);
   const [agents, setAgents] = useState<Record<AgentId, boolean>>(workspace?.agents ?? { poster: true, timer: true, scout: true, matcher: true });
   const [sheet, setSheet] = useState<string | null>(workspace?.sheet ?? null);
+  const [you, setYou] = useState(false);
+  const [writing, write] = useState<Writing | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
 
   const say = useCallback((text: string, undo?: () => void, href?: string) => setToast({ id: Date.now(), text, undo, href }), []);
@@ -67,7 +72,7 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
 
   const value: Store = {
     email: workspace?.email ?? null,
-    latest: workspace?.latest ?? [],
+    you, setYou, writing, write,
     linkedin: workspace?.linkedin ?? null,
     // A published post has already left the saved queue, so only the screen needs to catch up.
     dropItem: (id, alsoSaved) => (alsoSaved ? remove(id) : setQueue((q) => q.filter((i) => i.id !== id))),
@@ -96,7 +101,7 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
       const id = crypto.randomUUID();
       insert({ id, row: null, topic: f.title, body: "", expert: "Research", at: null, status: "draft" });
       setDrafted((d) => [...d, f.id]);
-      say("Added to your queue as a draft", () => {
+      say("Added to your plan as a draft", () => {
         remove(id);
         setDrafted((d) => d.filter((x) => x !== f.id));
       });

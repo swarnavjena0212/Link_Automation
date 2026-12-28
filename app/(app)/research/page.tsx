@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Check, Plus } from "lucide-react";
 import { Head, Switch } from "@/components/bits";
@@ -20,7 +21,7 @@ export default function Research() {
   };
   return (
     <div className="page">
-      <Head title="Research">{!agents.scout && <span className="state">Researcher is paused</span>}</Head>
+      <Head title="Ideas"><nav className="seg" aria-label="Discover"><Link href="/research" aria-current="page">Ideas</Link><Link href="/people">People</Link></nav>{!agents.scout && <span className="state">Researcher is paused</span>}</Head>
       <div className="split">
         <section aria-labelledby="ideas">
           <h2 id="ideas">Ideas for your next post</h2>
@@ -32,7 +33,7 @@ export default function Research() {
                   <p className="muted small">{f.source} · {fmtAgo(f.agoMin)}</p>
                   <h3>{f.title}</h3>
                   <p className="muted">{f.summary}</p>
-                  <button className="btn soft" disabled={done} onClick={() => addDraft(f)}>{done ? <><Check size={17} aria-hidden="true" />In your queue</> : <><Plus size={17} aria-hidden="true" />Add to queue</>}</button>
+                  <button className="btn soft" disabled={done} onClick={() => addDraft(f)}>{done ? <><Check size={17} aria-hidden="true" />In your plan</> : <><Plus size={17} aria-hidden="true" />Add to plan</>}</button>
                 </li>
               );
             })}

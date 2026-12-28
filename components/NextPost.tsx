@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type CSSProperties, type PointerEvent } from "react";
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
 import { Send } from "lucide-react";
@@ -9,6 +9,7 @@ import { fmtDay, fmtIn, fmtTime, minutesOf, withMinutes } from "@/lib/format";
 import { CITIES, cam, homeCity, launch, spring, sun } from "@/lib/scene";
 import { useNow, useStore } from "@/lib/store";
 import { bestMinute, shareOfDay } from "@/lib/timing";
+import { Word } from "./Word";
 
 const STEP = 15;
 const LAST = 1440 - STEP;
@@ -24,21 +25,42 @@ const crest = (day: number, min: number) => BASE - height(day, min) - LIFT;
 // 90 minutes because picking a time needs precision more than momentum.
 const project = (v: number) => Math.max(-90, Math.min(90, ((v / 1000) * 0.97) / (1 - 0.97)));
 
-export function NextPost({ item, onRead }: { item: QueueItem | undefined; onRead: (i: QueueItem) => void }) {
-  if (!item?.at) return (
-    <section className="hero">
-      <h1 className="clock empty">Quiet</h1>
-      <div className="deck-panel glass"><div className="panel-top"><div className="grow"><p className="muted">Nothing scheduled</p><p className="next-title">Give a post a time and it appears here</p></div><Link className="btn" href="/queue">Open queue</Link></div></div>
+/** Shows the most urgent thing only. The order of the checks below is the order of importance. */
+export function NextPost() {
+  const { queue, next, agents, write } = useStore();
+  const now = useNow();
+  const router = useRouter();
+  const plan = () => router.push("/plan");
+
+  const unsure = queue.find((q) => q.sending);
+  if (unsure) return <Ask word="Check" note="LinkedIn didn't confirm this post" title={unsure.topic} action="Check it" onAction={() => write({ item: unsure })} />;
+  const stuck = queue.find((q) => q.problem);
+  if (stuck) return <Ask word="Oops" note="This post couldn't go out" title={stuck.topic} action="See why" onAction={plan} />;
+  // The Poster still sends a post up to 15 minutes late, so it isn't missed before that.
+  const missed = queue.find((q) => q.status === "ready" && q.at && q.at < now - (agents.poster ? 900_000 : 0));
+  if (missed) return <Ask word="Missed" note="The time for this post has passed" title={missed.topic} action="Pick a new time" onAction={() => write({ item: missed })} />;
+  if (next?.at) return <Picker item={next} at={next.at} />;
+  const review = queue.filter((q) => q.status === "review");
+  if (review.length) return <Ask word="Review" note="Waiting for your OK" title={review.length === 1 ? review[0].topic : `${review.length} posts are ready to read`} action={review.length === 1 ? "Review post" : "Review posts"} onAction={plan} />;
+  const drafts = queue.filter((q) => q.status === "draft");
+  if (drafts.length) return <Ask word="Draft" note={drafts.length === 1 ? "One unfinished post" : `${drafts.length} unfinished posts`} title={drafts[0].topic} action="Finish it" onAction={() => write({ item: drafts[0] })} />;
+  return <Ask word="Quiet" note="Nothing scheduled" title="What do you want to say next?" action="Write a post" onAction={() => write({})} />;
+}
+
+function Ask({ word, note, title, action, onAction }: { word: string; note: string; title: string; action: string; onAction: () => void }) {
+  return (
+    <section className="hero" aria-label="What to do now">
+      <h1 className="clock empty"><Word key={word} text={word} /></h1>
+      <div className="deck-panel ask-panel glass"><div className="panel-top"><div className="grow"><p className="muted">{note}</p><p className="next-title">{title}</p></div><button className="btn" onClick={onAction}>{action}</button></div></div>
     </section>
   );
-  return <Picker item={item} at={item.at} onRead={onRead} />;
 }
 
 let greeted = false; // the arrival lights play once per visit
 const sendAll = () => launch(CITIES.filter((c) => c !== homeCity()).map((c) => c.at));
 
-function Picker({ item, at, onRead }: { item: QueueItem; at: number; onRead: (i: QueueItem) => void }) {
-  const { updateQueue, say, agents } = useStore();
+function Picker({ item, at }: { item: QueueItem; at: number }) {
+  const { write, updateQueue, say, agents, linkedin, setYou } = useStore();
   const now = useNow();
   const still = useReducedMotion();
 
@@ -153,21 +175,23 @@ function Picker({ item, at, onRead }: { item: QueueItem; at: number; onRead: (i:
   const pct = Math.round(shareOfDay(weekday, shown));
   const best = snap(bestMinute(weekday)!);
   const x = (m / 1440) * w;
+  const connected = !linkedin || (!!linkedin.account && linkedin.account.until > now);
   const bars = w > 640 ? 96 : 48;
   const gap = w / bars;
   const light = lightAt(m);
 
   return (
     <section className="hero" aria-label="Next post" style={{ "--light": light, "--night": nightAt(m) } as CSSProperties}>
-      <motion.h1 className="clock" style={{ x: drift }}>{clock}<small>{half}</small></motion.h1>
+      <motion.h1 className="clock" style={{ x: drift }}><Word text={clock} small={half} /></motion.h1>
       <div className="deck-panel glass">
       <div className="panel-top">
         <div className="grow">
-          <p className="when">{agents.poster ? `Next post ${fmtDay(at).toLowerCase()}, ${fmtIn(withMinutes(at, shown) - now)}` : "Posting is paused"}</p>
-          <p className="next-title"><button onClick={() => onRead(item)}>{item.topic}</button></p>
+          <p className="when">{!connected ? "Connect LinkedIn so this can go out" : agents.poster ? `Next post ${fmtDay(at).toLowerCase()}, ${fmtIn(withMinutes(at, shown) - now)}` : "Posting is off, so this stays here"}</p>
+          <p className="next-title"><button onClick={() => write({ item })}>{item.topic}</button></p>
           <p className="muted">{best === saved && !held ? "Most of your followers are online then" : <>{pct}% as busy as the best hour that day. <button className="link inline" onClick={() => commit(best)}>Use {fmtTime(best)}</button></>}</p>
         </div>
-        <button className="btn" onClick={() => { sendAll(); say("Just a preview. Nothing was posted."); }}><Send size={17} aria-hidden="true" />Preview launch</button>
+        {!connected || !agents.poster ? <button className="btn" onClick={() => setYou(true)}>{connected ? "Turn on posting" : "Connect LinkedIn"}</button>
+          : <button className="btn" onClick={() => { sendAll(); say("Just a preview. Nothing was posted."); }}><Send size={17} aria-hidden="true" />Preview launch</button>}
       </div>
 
       <div className="track" ref={box} onPointerMove={wander} onPointerLeave={leave}>

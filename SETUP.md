@@ -25,7 +25,7 @@ For the live site, add the same two values in Vercel under **Settings**, then **
 3. On **Products**, add **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect**.
 4. On **Auth**, add the redirect URL `https://YOUR-SITE/linkedin/callback`.
 5. In Vercel, add `SITE_URL`, `LINKEDIN_CLIENT_ID` and `LINKEDIN_CLIENT_SECRET` for Production, then deploy again.
-6. On **Today**, press **Connect**. LinkedIn asks for this again about every 60 days.
+6. Open **You** (top right) and press **Connect**. LinkedIn asks for this again about every 60 days.
 
 Never share or commit the client secret. Changing it signs out every LinkedIn connection.
 
@@ -33,6 +33,6 @@ Never share or commit the client secret. Changing it signs out every LinkedIn co
 
 1. Run `supabase/migrations/20261228180000_autopost.sql` in the Supabase SQL Editor, then deploy.
 2. Put your site's address in `supabase/schedule.sql`, then run it once. It checks for due posts every minute.
-3. On **Today**, switch the **Poster** on. It starts off, and nothing publishes until you do this.
+3. Open **You** (top right) and switch the **Poster** on. It starts off, and nothing publishes until you do this.
 
 Only approved posts go out. One that is more than 15 minutes late waits for you instead. To stop the clock itself: `select cron.unschedule('sundial-due-posts');`

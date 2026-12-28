@@ -2,6 +2,7 @@
 import { useActionState, useState, useSyncExternalStore } from "react";
 import { createAccount, signIn, type LoginState } from "@/app/actions";
 import { Earth } from "./Earth";
+import { Word } from "./Word";
 
 type Mode = "create" | "signin";
 const noop = () => () => {};
@@ -16,7 +17,7 @@ export function LoginForm({ canCreate, start }: { canCreate: boolean; start: Mod
   return (
     <main className="login">
       {ready && <Earth />}
-      <h1 className="login-title">Sundial</h1>
+      <h1 className="login-title"><Word text="Sundial" /></h1>
       <div className="glass login-form">
         {mode === "create"
           ? <CreateForm focus={touched} onDone={(s) => go("signin", s)} />
