@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { QueueItem } from "@/lib/data";
 import { readRows, SheetError, sheetRef } from "@/lib/sheet";
+import { fetchPhotos } from "@/lib/photos";
 import { fetchSheet } from "@/lib/sheet-fetch";
 import { session } from "@/lib/supabase/server";
 import { loadQueue } from "@/lib/workspace";
@@ -39,6 +40,9 @@ export async function POST(request: Request) {
     const ref = sheetRef(link!);
     if (!ref) return fail("Paste the full link to a Google Sheet, copied from your browser's address bar.");
     const { rows, notes } = readRows(await fetchSheet(ref), f.data.timeZone);
+    // Say now if photos can't be opened, not when the post is due.
+    const soon = rows.filter((r) => r.file && !r.past).sort((a, b) => (a.at ?? "9").localeCompare(b.at ?? "9")).slice(0, 5);
+    notes.push(...(await Promise.all(soon.map((r) => fetchPhotos(r.file, { peek: true }).then(() => "", (e: Error) => `Row ${r.row}: ${e.message}`)))).filter(Boolean));
     if (f.data.url !== undefined) {
       const { error } = await me.db.from("settings").upsert({ user_id: me.userId, sheet_url: ref.url });
       if (error) throw error;

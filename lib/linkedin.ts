@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { toLinkedInText } from "./linkedin-text";
+import { fetchPhotos, PhotosError, uploadPhotos } from "./photos";
 
 // LinkedIn supports each version for at least a year. Raise this before November 2027.
 const VERSION = "202611";
@@ -36,17 +37,29 @@ export async function finishConnect(env: Env, code: string) {
 export const postUrl = (urn: string) => (urn ? `https://www.linkedin.com/feed/update/${encodeURIComponent(urn)}` : null);
 
 /** "unknown" means LinkedIn may or may not have published it, so it must not be retried blindly. */
-export type Sent = { state: "posted"; urn: string } | { state: "refused"; status: number } | { state: "unknown" };
+export type Sent = { state: "posted"; urn: string } | { state: "refused"; status: number } | { state: "file"; why: string } | { state: "unknown" };
 
-export async function publish(token: string, personId: string, text: string): Promise<Sent> {
+/** `file`: photos to show under the text. If they can't be sent, nothing is published. */
+export async function publish(token: string, personId: string, { body, topic, file }: { body: string; topic: string; file: string }): Promise<Sent> {
+  let photos: string | null = null;
+  if (file) {
+    try { photos = await uploadPhotos(await fetchPhotos(file), `urn:li:person:${personId}`, token, VERSION); }
+    catch (e) {
+      console.error("The photos couldn't be sent:", e instanceof Error ? e.message : e);
+      const status = e instanceof PhotosError ? e.status : undefined;
+      if (status === 401 || status === 429) return { state: "refused", status };
+      return { state: "file", why: e instanceof PhotosError ? e.message : "The photos couldn't be sent." };
+    }
+  }
   try {
     const r = await call("https://api.linkedin.com/rest/posts", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-Restli-Protocol-Version": "2.0.0", "Linkedin-Version": VERSION },
       body: JSON.stringify({
-        author: `urn:li:person:${personId}`, commentary: toLinkedInText(text), visibility: "PUBLIC",
+        author: `urn:li:person:${personId}`, commentary: toLinkedInText(body), visibility: "PUBLIC",
         distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
         lifecycleState: "PUBLISHED", isReshareDisabledByAuthor: false,
+        ...(photos ? { content: { media: { id: photos, title: topic.slice(0, 200) } } } : {}),
       }),
     });
     const urn = r.headers.get("x-restli-id") ?? "";

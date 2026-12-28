@@ -4,7 +4,7 @@ import { open } from "@/lib/seal";
 import { supabaseEnv } from "@/lib/supabase/config";
 
 export const maxDuration = 60;
-type Due = { id: string; user_id: string; body: string; person_id: string; token_sealed: string };
+type Due = { id: string; user_id: string; topic: string; body: string; file: string; person_id: string; token_sealed: string };
 
 /** Called by the clock in the database (supabase/schedule.sql). The database checks the secret itself. */
 export async function POST(request: Request) {
@@ -31,8 +31,9 @@ export async function POST(request: Request) {
     };
     const token = open(p.token_sealed, env.secret, p.user_id);
     if (!token) return finish("login");
-    const sent = await publish(token, p.person_id, p.body);
+    const sent = await publish(token, p.person_id, p);
     if (sent.state === "unknown") return "unknown";
+    if (sent.state === "file") return finish("file");
     if (sent.state === "refused") return finish(sent.status === 401 ? "login" : sent.status === 429 ? "limit" : "refused");
     return finish("posted", postUrl(sent.urn));
   }));

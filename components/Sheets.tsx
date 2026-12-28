@@ -2,6 +2,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Clock, Heart, MessageCircle, Repeat2 } from "lucide-react";
 import { activityFor, type Activity, type Post, type QueueItem } from "@/lib/data";
+import { photosUrl } from "@/lib/photos";
 import { DAY, fmtAgo, fmtDate, fmtDay, fmtNum, fmtTime, minutesOf, toInput } from "@/lib/format";
 import { useNow, useStore } from "@/lib/store";
 import { nextBest } from "@/lib/timing";
@@ -88,6 +89,7 @@ function Editor({ item, start, onClose }: { item: QueueItem | null; start?: numb
       <label>Title, only you see this<input value={topic} maxLength={300} onChange={(e) => setTopic(e.target.value)} aria-invalid={!!error && !topic.trim()} /></label>
       <label>Post text<textarea rows={11} value={body} onChange={(e) => setBody(e.target.value)} aria-invalid={body.length > LIMIT} /></label>
       <p className={`small ${body.length > LIMIT ? "error" : "muted"}`}>{fmtNum(body.length)} of {fmtNum(LIMIT)} characters</p>
+      {live?.file && <p className="small">Photos go out with this post. <a className="link" href={photosUrl(live.file)} target="_blank" rel="noopener noreferrer">Open them</a></p>}
       <label>Subject<input value={expert} maxLength={100} placeholder="For example, AI agents" onChange={(e) => setExpert(e.target.value)} /></label>
       <label>Posting time<input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
       {agents.timer && toInput(best.at) !== at && at !== (start ? toInput(start) : null) && <button type="button" className="chip" onClick={() => setAt(toInput(best.at))}><Clock size={16} aria-hidden="true" />Use the best time: {fmtDay(best.at)}, {fmtTime(best.min)}</button>}

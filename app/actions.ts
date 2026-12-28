@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { hasLink, samePost } from "@/lib/linkedin-import";
+import { PHOTOS_ID } from "@/lib/photos";
 import { cookieOptions, RETURNING } from "@/lib/supabase/config";
 import { serverClient, session } from "@/lib/supabase/server";
 import { loadPosts } from "@/lib/workspace";
@@ -18,6 +19,7 @@ const fields = z.strictObject({
   expert: z.string().trim().max(100),
   at: z.number().int().min(0).max(8.64e15).nullable(),
   status: z.enum(["draft", "review", "ready"]),
+  file: z.union([z.literal(""), z.string().regex(PHOTOS_ID)]).optional(),
 });
 type Fields = z.infer<typeof fields>;
 const row = ({ at, ...rest }: Partial<Fields>) => ({ ...rest, ...(at === undefined ? {} : { publish_at: at === null ? null : new Date(at).toISOString() }) });

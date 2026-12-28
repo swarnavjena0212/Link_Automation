@@ -10,9 +10,9 @@ export type LinkedIn = { available: boolean; account: { name: string; until: num
 type Me = NonNullable<Awaited<ReturnType<typeof session>>>;
 
 export async function loadQueue(me: Me): Promise<QueueItem[]> {
-  const { data, error } = await me.db.from("queue_items").select("id, sheet_row, topic, body, expert, publish_at, status, sending_at, problem").order("publish_at", { nullsFirst: false }).limit(500);
+  const { data, error } = await me.db.from("queue_items").select("id, sheet_row, topic, body, expert, publish_at, status, sending_at, problem, file").order("publish_at", { nullsFirst: false }).limit(500);
   if (error) throw error;
-  return data.map((q) => ({ id: q.id, row: q.sheet_row, topic: q.topic, body: q.body, expert: q.expert, at: q.publish_at ? Date.parse(q.publish_at) : null, status: q.status, sending: q.sending_at !== null, problem: q.problem }));
+  return data.map((q) => ({ id: q.id, row: q.sheet_row, topic: q.topic, body: q.body, expert: q.expert, at: q.publish_at ? Date.parse(q.publish_at) : null, status: q.status, sending: q.sending_at !== null, problem: q.problem, file: q.file }));
 }
 
 /** Everything the dashboard saves, for the signed-in person. Null when signed out. */

@@ -65,9 +65,9 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
     run().catch(() => ({ ok: false })).then(({ ok }) => { saving.current--; if (!ok) { revert(); say("That didn't save. Check your connection and try again."); } });
   };
   const insert = (item: QueueItem) => {
-    const { id, topic, body, expert, at, status } = item;
+    const { id, topic, body, expert, at, status, file } = item;
     setQueue((q) => [...q, item]);
-    save(() => createItem(id, { topic, body, expert, at, status }), () => setQueue((q) => q.filter((i) => i.id !== id)));
+    save(() => createItem(id, { topic, body, expert, at, status, file }), () => setQueue((q) => q.filter((i) => i.id !== id)));
   };
   const remove = (id: string) => {
     const gone = latest.current.find((i) => i.id === id);
@@ -130,7 +130,7 @@ export function StoreProvider({ workspace, children }: { workspace: Workspace | 
       const back = Object.fromEntries([...Object.keys(patch), "status"].map((k) => [k, was[k as keyof QueueItem]]));
       setQueue((q) => q.map((i) => (i.id === id ? now : i)));
       // Approving covers exactly what was on screen, even if the sheet has changed the saved copy since.
-      const seen = now.status === "ready" ? { body: now.body, at: now.at } : {};
+      const seen = now.status === "ready" ? { body: now.body, at: now.at, file: now.file } : {};
       save(() => updateItem(id, { ...seen, ...patch, status: now.status }), () => setQueue((q) => q.map((i) => (i.id === id ? { ...i, ...back } : i))));
     },
     addItem: (fields) => {

@@ -17,6 +17,7 @@ const PROBLEM = {
   refused: "LinkedIn didn't accept this. Nothing was published",
   limit: "LinkedIn's daily limit was reached. Nothing was published",
   login: "LinkedIn needs connecting again. Nothing was published",
+  file: "The photos couldn't be sent. Check their link in your sheet. Nothing was published",
 };
 
 /** One question: what's going out, and when? */
@@ -80,7 +81,7 @@ function Row({ q, now }: { q: QueueItem; now: number }) {
     <li className="item row">
       <div className="grow">
         <button className="row-title" onClick={() => write({ item: q })}>{q.topic}</button>
-        <span className="muted small">{[q.expert, q.row && `Sheet row ${q.row}`].filter(Boolean).join(" · ")}</span>
+        <span className="muted small">{[q.expert, q.file && "With photos", q.row && `Sheet row ${q.row}`].filter(Boolean).join(" · ")}</span>
         {q.problem ? <span className="warn small">{PROBLEM[q.problem]}</span> : past && !q.sending && <span className="warn small">{going ? "Going out now. Refresh to check" : "This time has passed"}</span>}
       </div>
       {!q.sending && <button className="chip" onClick={time} aria-label={`${q.at ? "Change" : "Choose"} the time for ${q.topic}`}><Clock size={16} aria-hidden="true" />{q.at ? `${dayOffset(q.at, now) < 0 || dayOffset(q.at, now) >= TURN ? `${fmtDay(q.at)}, ` : ""}${fmtTime(minutesOf(q.at))}` : "Choose a time"}</button>}
@@ -123,7 +124,7 @@ function SheetLink() {
       <SheetIcon size={22} aria-hidden="true" />
       <div className="grow">
         <label htmlFor="sheet"><strong>Fill your plan from a Google Sheet</strong></label>
-        <p className="small muted">First row: {HEADINGS.join(", ")}. Then press Share and choose Anyone with the link, Viewer. Anyone who has the link can read it.</p>
+        <p className="small muted">First row: {HEADINGS.join(", ")}. Photos is a Google Drive link to a PDF, and can stay empty. Then press Share and choose Anyone with the link, Viewer. Anyone who has the link can read it.</p>
       </div>
       <button type="button" className="link" onClick={copy}>Copy headings</button>
       <div className="sheet-url">

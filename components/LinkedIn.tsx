@@ -66,7 +66,7 @@ export function PostNow({ item, changed, onClose }: { item: QueueItem; changed: 
 
   const post = async () => {
     setStep("busy"); setError("");
-    const r = await postNow(item.id, item.body).catch(() => ({ state: "check" as const }));
+    const r = await postNow(item.id, item.body, item.file ?? "").catch(() => ({ state: "check" as const }));
     if (r.state === "posted") { dropItem(item.id); router.refresh(); say("Posted to LinkedIn", undefined, r.url ?? undefined); return onClose(); }
     setStep("idle");
     if (r.state === "check") markSending(item.id, true); else setError(r.why);

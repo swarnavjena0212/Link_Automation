@@ -15,7 +15,8 @@ export type Post = {
 export type QueueItem = {
   id: string; row: number | null; topic: string; body: string; expert: string;
   at: number | null; status: "ready" | "review" | "draft";
-  problem?: "refused" | "limit" | "login" | null; // why LinkedIn didn't take it
+  file?: string; // the photos: a PDF's id in Google Drive, or empty
+  problem?: "refused" | "limit" | "login" | "file" | null; // why it wasn't published
   sending?: boolean; // sent to LinkedIn, but LinkedIn never confirmed it
 };
 

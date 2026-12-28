@@ -96,6 +96,14 @@ test("a published post moves to posts, a refused one goes back for review", asyn
   id = await stage("-1 minute"); await claim(); await clock("select scheduler_finish($1, $2, 'refused')", [s, id]);
   assert.deepEqual((await ana("select status, sending_at, problem from queue_items"))[0], { status: "review", sending_at: null, problem: "refused" });
 });
+test("the clock hands over the photos, and unsent photos bring the post back", async () => {
+  const id = await stage("-1 minute"), file = "1PhotosPhotosPhotosPhotos";
+  await db.query("update queue_items set file = $1", [file]);
+  const [due] = await claim(); assert.deepEqual([due.topic, due.body, due.file], ["t", "hello", file]);
+  await clock("select scheduler_finish($1, $2, 'file')", [await secret(), id]);
+  assert.deepEqual((await ana("select status, sending_at, problem from queue_items"))[0], { status: "review", sending_at: null, problem: "file" });
+  await assert.rejects(ana("update queue_items set file = 'https://evil.example'"), /check constraint/);
+});
 test("bad values are refused", async () => {
   await assert.rejects(ana("insert into queue_items (topic) values ('   ')"), /check constraint/);
   await assert.rejects(ana("insert into queue_items (topic, body) values ('x', $1)", ["a".repeat(3001)]), /check constraint/);

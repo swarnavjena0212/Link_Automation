@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { before, beforeEach, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { fetchPhotos, photosId, uploadPhotos } from "../../lib/photos.ts";
 import { fetchSheet } from "../../lib/sheet-fetch.ts";
 import { readRows, sheetRef, toUtc } from "../../lib/sheet.ts";
 
@@ -129,4 +130,52 @@ test("each person's sheet stays their own", async () => {
   await assert.rejects(as("anon", null, "select * from sync_sheet('s', '[]')"), /permission denied/);
   await assert.rejects(as("anon", null, "select * from sheet_rows"), /permission denied/);
   await assert.rejects(as("authenticated", BEN, `insert into sheet_rows (user_id, key, sheet, row_number, item_id, topic, expert, body) values ('${ANA}', 'k', 's', 1, gen_random_uuid(), '', '', '')`), /row-level security/);
+});
+
+/* ---------- Photos ---------- */
+const PDF = "1PhotosPhotosPhotosPhotos", PDF2 = "1OtherOtherOtherOtherOther", link = (id) => `https://drive.google.com/file/d/${id}/view?usp=sharing`;
+const photo = (file, body = "Text A") => ({ rows: readRows(`Topic,Expert,Post text,Date,Time,Photos\nA,Ana,${body},5 Jan 2027,9:00 AM,${file}\n`, INDIA, NOW).rows });
+const put = async ({ rows }) => (await as("authenticated", ANA, "select * from sync_sheet('s#0', $1::jsonb)", [JSON.stringify(rows)]))[0];
+const saved = async () => (await as("authenticated", ANA, "select file, status from queue_items"))[0];
+test("photos accept Google Drive links and nothing else", () => {
+  for (const l of [link(PDF), `https://drive.google.com/open?id=${PDF}`, `https://drive.google.com/uc?export=download&id=${PDF}`]) assert.equal(photosId(l), PDF);
+  for (const l of ["", "photo.pdf", `http://drive.google.com/file/d/${PDF}/view`, `https://drive.google.com.evil.example/file/d/${PDF}/view`, "https://drive.google.com/file/d/a/view", `https://drive.google.com/drive/folders/${PDF}`]) assert.equal(photosId(l), null, l);
+  assert.match(readRows("Topic,Post text,Photos\nA,B,my.pdf", INDIA).notes[1], /Row 2: Photos needs a Google Drive link/);
+});
+test("photos follow the sheet, and changing them needs approval again", async () => {
+  await put(photo(link(PDF))); assert.deepEqual(await saved(), { file: PDF, status: "review" });
+  await run("update queue_items set status = 'ready'");
+  assert.equal((await put(photo(link(PDF)))).changed, 0); assert.equal((await put(photo("oops"))).changed, 0);
+  const old = photo(link(PDF)); for (const r of old.rows) { delete r.file; delete r.keep_file; } // a page from before photos existed
+  assert.equal((await put(old)).changed, 0); assert.deepEqual(await saved(), { file: PDF, status: "ready" });
+  assert.equal((await put(photo(link(PDF2)))).changed, 1); assert.deepEqual(await saved(), { file: PDF2, status: "review" });
+  await put(photo("")); assert.equal((await saved()).file, "");
+});
+test("downloads a PDF from Google only, and explains what went wrong", async () => {
+  const go = (...replies) => { const seen = []; return fetchPhotos(PDF, { get: async (u) => { seen.push(String(u)); return replies[seen.length - 1](); } }).then((b) => ({ text: Buffer.from(b).toString(), seen }), (e) => ({ error: e.message, seen })); };
+  const to = (l) => () => new Response(null, { status: 303, headers: { location: l } }), is = (status, body = "%PDF-1.7 x", type = "application/pdf") => () => new Response(body, { status, headers: { "content-type": type } });
+  assert.equal((await go(to("https://doc-0.googleusercontent.com/x"), is(200))).text, "%PDF-1.7 x");
+  for (const l of ["http://169.254.169.254/", "https://evil.example/", "https://googleusercontent.com.evil.example/"]) { const r = await go(to(l)); assert.equal(r.seen.length, 1, l); assert.match(r.error, /didn't answer/); }
+  assert.match((await go(to("https://accounts.google.com/x"))).error, /private/); assert.match((await go(is(200, "<html>", "text/html"))).error, /private/);
+  assert.match((await go(is(200, "GIF89a"))).error, /isn't a PDF/); assert.match((await go(is(404))).error, /can't find/);
+  assert.match((await go(is(200, "%PDF-" + "x".repeat(20 * 2 ** 20)))).error, /over 20 MB/);
+});
+test("hands photos to LinkedIn, and never sends the token elsewhere", async () => {
+  const go = async ({ uploadUrl = "https://www.linkedin.com/dms-uploads/x", start = 200, put = 201, states = ["PROCESSING", "AVAILABLE"] } = {}) => {
+    const seen = [];
+    const get = async (u, o) => {
+      seen.push([o.method ?? "GET", String(u), o]);
+      if (String(u).includes("initializeUpload")) return Response.json({ value: { uploadUrl, document: "urn:li:document:D5" } }, { status: start });
+      if (o.method === "PUT") return new Response(null, { status: put });
+      const s = states.shift(); return s ? Response.json({ status: s }) : new Response(null, { status: 403 });
+    };
+    return uploadPhotos(new Uint8Array([1, 2]), "urn:li:person:me", "tok", "202611", { get, pause: 0 }).then((id) => ({ id, seen }), (e) => ({ error: e, seen }));
+  };
+  const ok = await go();
+  assert.equal(ok.id, "urn:li:document:D5"); assert.deepEqual(ok.seen.map((s) => s[0]), ["POST", "PUT", "GET", "GET"]);
+  assert.deepEqual(JSON.parse(ok.seen[0][2].body), { initializeUploadRequest: { owner: "urn:li:person:me" } }); assert.equal(ok.seen[1][2].body.length, 2);
+  assert.equal((await go({ states: [] })).id, "urn:li:document:D5"); // not allowed to ask how it's going
+  for (const uploadUrl of ["https://evil.example/", "http://www.linkedin.com/x", "https://linkedin.com.evil.example/"]) { const r = await go({ uploadUrl }); assert.equal(r.seen.length, 1); assert.ok(r.error); }
+  assert.equal((await go({ start: 401 })).error.status, 401); assert.equal((await go({ put: 500 })).error.status, 500);
+  assert.match((await go({ states: ["PROCESSING_FAILED"] })).error.message, /couldn't read/);
 });

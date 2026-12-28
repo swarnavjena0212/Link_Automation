@@ -26,9 +26,9 @@ export async function disconnect(): Promise<{ ok: boolean }> {
 
 export type PostResult = { state: "posted"; url: string | null } | { state: "check" } | { state: "failed"; why: string };
 
-/** Publishes one approved post, publicly. `seen` is the text the person confirmed. */
-export async function postNow(itemId: string, seen: string): Promise<PostResult> {
-  const f = z.object({ id: z.uuid(), seen: z.string().min(1).max(3000) }).safeParse({ id: itemId, seen });
+/** Publishes one approved post, publicly. `seen` and `file` are the text and photos the person confirmed. */
+export async function postNow(itemId: string, seen: string, file: string): Promise<PostResult> {
+  const f = z.object({ id: z.uuid(), seen: z.string().min(1).max(3000), file: z.string().max(100) }).safeParse({ id: itemId, seen, file });
   const env = linkedinEnv(), me = await session();
   if (!f.success || !env || !me) return { state: "failed", why: "That didn't work. Refresh the page and try again." };
   const { data: account } = await me.db.from("linkedin_accounts").select("person_id, token_sealed, expires_at").maybeSingle();
@@ -37,13 +37,14 @@ export async function postNow(itemId: string, seen: string): Promise<PostResult>
 
   // Only one request can win this, so two clicks or two tabs never publish twice.
   const { data: won, error } = await me.db.from("queue_items").update({ sending_at: new Date().toISOString() })
-    .eq("id", f.data.id).eq("status", "ready").is("sending_at", null).select("body");
+    .eq("id", f.data.id).eq("status", "ready").is("sending_at", null).select("topic, body, file");
   if (error || won?.length !== 1) return { state: "failed", why: "This post isn't ready, or it's already being sent. Refresh to see where it is." };
   const release = () => me.db.from("queue_items").update({ sending_at: null }).eq("id", f.data.id);
-  if (won[0].body !== f.data.seen) { await release(); return { state: "failed", why: "The text changed since you opened it. Refresh, read it again, then post." }; }
+  if (won[0].body !== f.data.seen || won[0].file !== f.data.file) { await release(); return { state: "failed", why: "The post changed since you opened it. Refresh, read it again, then post." }; }
 
-  const sent = await publish(token, account.person_id, won[0].body);
+  const sent = await publish(token, account.person_id, won[0]);
   if (sent.state === "unknown") return { state: "check" };
+  if (sent.state === "file") { await release(); return { state: "failed", why: `${sent.why} Nothing was published.` }; }
   if (sent.state === "refused") {
     await release();
     return { state: "failed", why: sent.status === 401 ? "Your LinkedIn connection has ended. Open You, at the top right, to connect again." : sent.status === 429 ? "LinkedIn's daily limit is reached. Try again tomorrow." : "LinkedIn didn't accept this post. Nothing was published." };

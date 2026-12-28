@@ -39,8 +39,8 @@ Only approved posts go out. One that is more than 15 minutes late waits for you 
 
 ## Fill your plan from a Google Sheet
 
-1. Run `supabase/migrations/20261228210000_sheet.sql` in the Supabase SQL Editor, then deploy.
-2. Make a sheet whose first row is `Topic`, `Expert`, `Post text`, `Date`, `Time`. Write dates like `5 Jan 2027` and times like `9:00 AM`. No time means 9:00 AM.
+1. Run `supabase/migrations/20261228210000_sheet.sql`, then `20261229090000_photos.sql`, in the Supabase SQL Editor, then deploy.
+2. Make a sheet whose first row is `Topic`, `Expert`, `Post text`, `Date`, `Time`, `Photos`. Write dates like `5 Jan 2027` and times like `9:00 AM`. No time means 9:00 AM. `Photos` is optional: a Google Drive link to a PDF, shared with **Anyone with the link**. LinkedIn shows its pages to swipe. If it can't be sent, nothing is published.
 3. In the sheet, press **Share** and set General access to **Anyone with the link**, **Viewer**. Anyone who has the link can read it, so keep private notes elsewhere.
 4. On **Plan**, scroll to **Google Sheet**, paste the link and press **Connect**.
 

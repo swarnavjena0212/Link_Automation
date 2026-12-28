@@ -1,19 +1,21 @@
 /**
- * Reads posts out of the owner's Google Sheet: Topic, Expert, Post text, Date, Time.
+ * Reads posts out of the owner's Google Sheet: Topic, Expert, Post text, Date, Time, Photos.
  * A cell that can't be read is reported and left alone, never guessed.
  */
 import { parseCsv, titleOf } from "./linkedin-import.ts";
+import { photosId } from "./photos.ts";
 
 /** A problem worth explaining to the person, in words they can act on. */
 export class SheetError extends Error {}
 
-export const HEADINGS = ["Topic", "Expert", "Post text", "Date", "Time"];
+export const HEADINGS = ["Topic", "Expert", "Post text", "Date", "Time", "Photos"];
 export const MAX_ROWS = 500;
 
 /** `wall` is the date and time as written, with no timezone; `at` is that moment in the owner's timezone. */
 export type SheetRow = {
   key: string; row: number; topic: string; expert: string; body: string; wall: string | null; at: string | null;
-  past: boolean; keep_body: boolean; keep_at: boolean; // keep_*: the cell couldn't be read, so don't touch what's saved
+  file: string; // the photos, a PDF's id in Google Drive
+  past: boolean; keep_body: boolean; keep_at: boolean; keep_file: boolean; // keep_*: the cell couldn't be read, so don't touch what's saved
 };
 
 /** The parts of a Google Sheets link that matter, and a tidy link to save. */
@@ -29,9 +31,10 @@ export function sheetRef(link: string) {
 const COLUMNS = {
   topic: ["topic", "topics", "title"], expert: ["expert", "experts", "subject"],
   body: ["posttext", "post", "text"], date: ["date", "postdate"], time: ["time", "posttime"],
+  file: ["photos", "photo", "images", "pdf"],
 };
 type Column = keyof typeof COLUMNS;
-const NAMES: Record<Column, string> = { topic: "Topic", expert: "Expert", body: "Post text", date: "Date", time: "Time" };
+const NAMES: Record<Column, string> = { topic: "Topic", expert: "Expert", body: "Post text", date: "Date", time: "Time", file: "Photos" };
 
 export function readRows(csv: string, timeZone: string, now = Date.now()): { rows: SheetRow[]; notes: string[] } {
   const all = parseCsv(csv.replaceAll("\0", ""));
@@ -42,7 +45,7 @@ export function readRows(csv: string, timeZone: string, now = Date.now()): { row
   const at = Object.fromEntries((Object.keys(COLUMNS) as Column[]).map((c) => [c, find(all[top], c)])) as Record<Column, number>;
 
   const rows = new Map<string, SheetRow>(), notes: string[] = [];
-  const missing = (Object.keys(at) as Column[]).filter((c) => at[c] < 0).map((c) => NAMES[c]);
+  const missing = (Object.keys(at) as Column[]).filter((c) => at[c] < 0 && c !== "file").map((c) => NAMES[c]);
   if (missing.length) notes.push(`No column called ${missing.join(" or ")}.`);
 
   for (let i = top + 1; i < all.length; i++) {
@@ -59,10 +62,12 @@ export function readRows(csv: string, timeZone: string, now = Date.now()): { row
     if (keep_body) notes.push(`Row ${row}: the post text is over LinkedIn's 3,000 characters.`);
     const when = readWhen(cell("date"), cell("time"));
     if ("problem" in when) notes.push(`Row ${row}: ${when.problem}`);
+    const link = cell("file"), file = photosId(link) ?? "", keep_file = !!link && !file;
+    if (keep_file) notes.push(`Row ${row}: Photos needs a Google Drive link to a PDF.`);
     const wall = "wall" in when ? when.wall : null, ms = wall ? toUtc(wall, timeZone) : null;
     rows.set(key, {
       key, row, topic, expert, body: keep_body ? "" : body, wall, at: ms === null ? null : new Date(ms).toISOString(),
-      past: ms !== null && ms <= now, keep_body, keep_at: "problem" in when,
+      file, past: ms !== null && ms <= now, keep_body, keep_file, keep_at: "problem" in when,
     });
   }
   return { rows: [...rows.values()], notes };
